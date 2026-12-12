@@ -31,7 +31,7 @@ Future<Database> openMZDatabase() async {
   if(oldVersion<11){await db.execute("ALTER TABLE orders ADD COLUMN custom_data TEXT NOT NULL DEFAULT '{}'");await db.execute('CREATE TABLE order_template_fields(id INTEGER PRIMARY KEY AUTOINCREMENT,label TEXT NOT NULL,type TEXT NOT NULL DEFAULT \'text\',visible INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0)');}
  },
  onCreate:(db,v)async{
-  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'work',cover BLOB,cover_name TEXT NOT NULL DEFAULT '',client_id INTEGER)");
+  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'work',cover BLOB,cover_name TEXT NOT NULL DEFAULT '',client_id INTEGER,custom_data TEXT NOT NULL DEFAULT '{}')");
   await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT,amount REAL,note TEXT)');
   await db.execute('CREATE TABLE financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
   await db.execute('CREATE TABLE order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');
@@ -248,6 +248,58 @@ class _MZHomeState extends State<MZHome>{
  }
 }
 
+class OrderTemplateSettings extends StatefulWidget {
+ const OrderTemplateSettings({super.key});
+ @override State<OrderTemplateSettings> createState()=>_OrderTemplateSettingsState();
+}
+class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
+ List<Map<String,Object?>> fields=[];
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{final db=await openMZDatabase();final rows=await db.query('order_template_fields',orderBy:'sort_order,id');if(mounted)setState(()=>fields=rows);}
+ Future<void> edit([Map<String,Object?>? row])async{
+  final label=TextEditingController(text:'${row?['label']??''}');
+  String type=(row?['type']??'text').toString();
+  final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(
+   title:Text(row==null?'Новое поле':'Изменить поле'),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:label,autofocus:true,decoration:const InputDecoration(labelText:'Название поля')),
+    const SizedBox(height:12),
+    DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Тип данных'),items:const[
+     DropdownMenuItem(value:'text',child:Text('Текст')),
+     DropdownMenuItem(value:'number',child:Text('Число')),
+     DropdownMenuItem(value:'date',child:Text('Дата')),
+    ],onChanged:(v)=>setD(()=>type=v??'text')),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))],
+  )));
+  if(ok==true&&label.text.trim().isNotEmpty){final db=await openMZDatabase();final data=<String,Object?>{'label':label.text.trim(),'type':type};if(row==null){data['visible']=1;data['sort_order']=fields.length;await db.insert('order_template_fields',data);}else{await db.update('order_template_fields',data,where:'id=?',whereArgs:[row['id']]);}await load();}
+  label.dispose();
+ }
+ Future<void> toggle(Map<String,Object?> row,bool visible)async{final db=await openMZDatabase();await db.update('order_template_fields',{'visible':visible?1:0},where:'id=?',whereArgs:[row['id']]);await load();}
+ Future<void> move(int index,int direction)async{final next=index+direction;if(next<0||next>=fields.length)return;final db=await openMZDatabase();final a=fields[index],b=fields[next];await db.update('order_template_fields',{'sort_order':next},where:'id=?',whereArgs:[a['id']]);await db.update('order_template_fields',{'sort_order':index},where:'id=?',whereArgs:[b['id']]);await load();}
+ Future<void> remove(Map<String,Object?> row)async{final db=await openMZDatabase();await db.delete('order_template_fields',where:'id=?',whereArgs:[row['id']]);await load();}
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Шаблон заказа')),
+  body:ListView(padding:const EdgeInsets.all(14),children:[
+   const Text('Дополнительные поля',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+   const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Создавайте собственные поля для заказов. Они будут сохраняться отдельно в каждой карточке заказа. Можно менять название, тип, видимость и порядок.')),
+   ...fields.asMap().entries.map((entry){final i=entry.key,f=entry.value;final visible=(f['visible'] as int? ??1)==1;final type=(f['type']??'text').toString();return Card(child:ListTile(
+    leading:const Icon(Icons.drag_handle),
+    title:Text((f['label']??'').toString()),
+    subtitle:Text(type=='number'?'Число':type=='date'?'Дата':'Текст'),
+    trailing:Wrap(mainAxisSize:MainAxisSize.min,spacing:0,children:[
+     IconButton(tooltip:'Выше',onPressed:i==0?null:()=>move(i,-1),icon:const Icon(Icons.arrow_upward,size:18)),
+     IconButton(tooltip:'Ниже',onPressed:i==fields.length-1?null:()=>move(i,1),icon:const Icon(Icons.arrow_downward,size:18)),
+     Switch(value:visible,onChanged:(v)=>toggle(f,v)),
+     IconButton(tooltip:'Изменить',onPressed:()=>edit(f),icon:const Icon(Icons.edit_outlined)),
+     IconButton(tooltip:'Удалить',onPressed:()=>remove(f),icon:const Icon(Icons.delete_outline)),
+    ]),
+   ));}),
+   const SizedBox(height:12),
+   FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Добавить поле')),
+  ]),
+ }
+
 class OrderForm extends StatefulWidget{final Map<String,Object?>? order;const OrderForm({super.key,this.order});@override State<OrderForm> createState()=>_OrderFormState();}
 class _OrderFormState extends State<OrderForm>{
  final number=TextEditingController(),customer=TextEditingController(),address=TextEditingController(),area=TextEditingController(),rate=TextEditingController(),fixed=TextEditingController(),contract=TextEditingController(),percent=TextEditingController(),measurement=TextEditingController(),penalty=TextEditingController(),paid=TextEditingController(),note=TextEditingController();
@@ -269,7 +321,7 @@ class _OrderFormState extends State<OrderForm>{
   if(calc=='area')... [field(area,'Площадь, м²'),field(rate,'Цена за м², ₽')],if(calc=='fixed')field(fixed,'Фиксированная оплата, ₽'),if(calc=='percent')... [field(contract,'Полная сумма заказа клиента, ₽'),field(percent,'Ваш процент, %')],
   Card(child:ListTile(title:const Text('Оплата за работу'),trailing:Text(moneyFormat.format(work)))),field(measurement,'Доход за замер, ₽'),field(penalty,'Штраф, ₽'),field(paid,'Получено авансами и оплатами, ₽'),field(note,'Комментарий'),
   if(templateFields.isNotEmpty)const Padding(padding:EdgeInsets.only(top:18,bottom:4),child:Text('Дополнительные поля',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
-  ...templateFields.map((f){final id=f['id'] as int;final c=customControllers.putIfAbsent(id,()=>TextEditingController());final type=(f['type']??'text').toString();return Padding(padding:const EdgeInsets.only(top:8),child:TextField(controller:c,keyboardType:type=='number'?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,decoration:InputDecoration(labelText:f['label'] as String,prefixIcon:Icon(type=='number'?Icons.numbers_outlined:type=='date'?Icons.calendar_today_outlined:Icons.edit_outlined)),onTap:type=='date'?()async{final d=await showDatePicker(context:context,initialDate:DateTime.now(),firstDate:DateTime(2000),lastDate:DateTime(2100);if(d!=null)c.text=dateFormat.format(d);}:null,readOnly:type=='date'));}),
+  ...templateFields.map((f){final id=f['id'] as int;final c=customControllers.putIfAbsent(id,()=>TextEditingController());final type=(f['type']??'text').toString();return Padding(padding:const EdgeInsets.only(top:8),child:TextField(controller:c,keyboardType:type=='number'?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,decoration:InputDecoration(labelText:f['label'] as String,prefixIcon:Icon(type=='number'?Icons.numbers_outlined:type=='date'?Icons.calendar_today_outlined:Icons.edit_outlined)),onTap:type=='date'?()async{final d=await showDatePicker(context:context,initialDate:DateTime.now(),firstDate:DateTime(2000),lastDate:DateTime(2100));if(d!=null)c.text=dateFormat.format(d);}:null,readOnly:type=='date'));}),
   const SizedBox(height:20),FilledButton(onPressed:()async{
    if(number.text.trim().isEmpty||(calc=='area'&&(parse(area.text)<=0||parse(rate.text)<0))||(calc=='fixed'&&parse(fixed.text)<0)||(calc=='percent'&&(parse(contract.text)<=0||parse(percent.text)<0||parse(percent.text)>100))||parse(paid.text)<0||parse(penalty.text)<0||parse(measurement.text)<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Проверьте номер заказа и суммы')));return;}
    final db=await openMZDatabase();final values=<String,Object?>{'number':number.text.trim(),'customer':customer.text.trim(),'client_id':selectedClientId,'address':address.text.trim(),'accepted':dateFormat.format(accepted),'completed':dateFormat.format(completed),'calculation_type':calc,'area':parse(area.text),'rate':parse(rate.text),'fixed_amount':parse(fixed.text),'contract_amount':parse(contract.text),'percent_rate':parse(percent.text),'status':status,'measurement_price':parse(measurement.text),'penalty':parse(penalty.text),'advances_paid':parse(paid.text),'note':note.text.trim(),'cover':cover,'cover_name':coverName,'custom_data':jsonEncode({for(final e in customControllers.entries)e.key.toString():e.value.text})};
