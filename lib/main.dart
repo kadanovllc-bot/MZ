@@ -40,6 +40,8 @@ Future<Database> openMZDatabase() async {
   await db.execute('CREATE TABLE order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');
   await db.execute("CREATE TABLE clients(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',address TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '')");
   await db.execute("CREATE TABLE order_template_fields(id INTEGER PRIMARY KEY AUTOINCREMENT,label TEXT NOT NULL,type TEXT NOT NULL DEFAULT 'text',visible INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0)");
+  await db.execute('CREATE TABLE order_card_blocks(id INTEGER PRIMARY KEY AUTOINCREMENT,block_key TEXT NOT NULL UNIQUE,label TEXT NOT NULL,visible INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0)');
+  await db.execute("INSERT INTO order_card_blocks(block_key,label,sort_order) VALUES('summary','Основная информация',0),('finance','Расчёт и оплата',1),('details','Дополнительная информация',2),('attachments','Файлы и сообщения',3)");
  });
 }
 double accrued(Map<String,Object?> r){
