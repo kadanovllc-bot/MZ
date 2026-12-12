@@ -16,6 +16,8 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android --project-name mz .
+      - name: Set Android compile SDK
+        run: sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
       - run: flutter pub get
       - run: flutter analyze lib/main.dart --no-fatal-infos
       - run: flutter build apk --release
