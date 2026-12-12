@@ -38,8 +38,8 @@ jobs:
           for file in gradle_files:
               source = file.read_text()
               updated = re.sub(
-                  r'(\\bcompileSdk(?:Version)?\\s*(?:=\\s*)?)(?:flutter\\.compileSdkVersion|[0-9]+)',
-                  r'\\g<1>36',
+                  r'(\bcompileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)',
+                  r'\g<1>36',
                   source
               )
               if updated != source:
@@ -48,7 +48,7 @@ jobs:
 
           for file in target_files:
               content = file.read_text()
-              if not re.search(r'\\bcompileSdk(?:Version)?\\s*(?:=\\s*)?36\\b', content):
+              if not re.search(r'\bcompileSdk(?:Version)?\s*(?:=\s*)?36\b', content):
                   raise SystemExit(f"ERROR: file_picker compileSdk was not raised to 36: {file}")
 
           print(f"Inspected {len(gradle_files)} Android plugin Gradle files.")
