@@ -181,15 +181,15 @@ class _MZHomeState extends State<MZHome>{
  }
  Widget clientsPage(){return ListView(padding:const EdgeInsets.all(14),children:[Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1),label:const Text('Добавить'))]),const SizedBox(height:8),if(clients.isEmpty)const ListTile(title:Text('Клиентов пока нет')), ...clients.map((e){final count=orders.where((r)=>(r['customer']??'').toString().toLowerCase()==(e['name']??'').toString().toLowerCase()).length;return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(e['name'] as String),subtitle:Text('${e['phone']??''} · $count заказ(ов)'),onTap:()=>editClient(e),trailing:const Icon(Icons.edit_outlined)));})]);}
   Widget profilePage(){
-    const colors=[0xff168df5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58];
+    const colors=[0xff168df5,0xff19c6b5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58,0xffe0a52b,0xff64748b,0xffe56b6f,0xff8b9cf6,0xfff08a4b];
   return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
    Card(child:SwitchListTile(title:const Text('Тёмная тема'),value:widget.dark,onChanged:(v)=>widget.onSettings(v,widget.accent,widget.scale))),
-   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.6,max:1.4,divisions:16,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет кнопок и значков')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
+   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.6,max:1.4,divisions:16,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет оформления, кнопок и навигации')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
   ]);
  }
  Widget _navItem(int index,IconData icon,String label){
   final selected=tab==index;
-  const teal=Color(0xff19c6b5);
+  final accent=Color(widget.accent);
   return Expanded(child:InkWell(
    borderRadius:BorderRadius.circular(28),
    onTap:()=>setState(()=>tab=index),
@@ -198,20 +198,21 @@ class _MZHomeState extends State<MZHome>{
     curve:Curves.easeOutCubic,
     margin:const EdgeInsets.symmetric(horizontal:2,vertical:1),
     padding:const EdgeInsets.symmetric(vertical:1,horizontal:1),
-    decoration:BoxDecoration(color:selected?teal.withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(24)),
+    decoration:BoxDecoration(color:selected?accent.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(24)),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
-     Icon(icon,color:selected?teal:Colors.white70,size:15),
+     Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15),
      const SizedBox(height:2),
-     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:7.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
+     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:7.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68))),
      const SizedBox(height:2),
-     Container(width:4,height:4,decoration:BoxDecoration(color:selected?teal:Colors.transparent,shape:BoxShape.circle)),
+     Container(width:4,height:4,decoration:BoxDecoration(color:selected?accent:Colors.transparent,shape:BoxShape.circle)),
     ]),
    ),
   ));
  }
  @override Widget build(BuildContext context){
   final pages=[ordersPage(),reportsPage(),financePage(),clientsPage(),profilePage()];
-  const teal=Color(0xff19c6b5);
+  final accent=Color(widget.accent);
+  final scheme=Theme.of(context).colorScheme;
   return Scaffold(
    appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
@@ -221,7 +222,7 @@ class _MZHomeState extends State<MZHome>{
      Expanded(child:Container(
       height:46,
       padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),
-      decoration:BoxDecoration(color:const Color(0xff171b27),borderRadius:BorderRadius.circular(40),border:Border.all(color:Colors.white.withOpacity(.07)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,7))]),
+      decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(40),border:Border.all(color:scheme.outlineVariant.withOpacity(.55)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.18),blurRadius:18,offset:const Offset(0,7))]),
       child:Row(children:[
        _navItem(0,Icons.receipt_long_outlined,'Заказы'),
        _navItem(1,Icons.assessment_outlined,'Отчёты'),
@@ -231,10 +232,10 @@ class _MZHomeState extends State<MZHome>{
       ]),
      )),
      const SizedBox(width:6),
-     Material(color:teal,shape:const CircleBorder(),elevation:5,child:InkWell(
+     Material(color:accent,shape:const CircleBorder(),elevation:5,child:InkWell(
       customBorder:const CircleBorder(),
       onTap:()=>editOrder(),
-      child:const SizedBox(width:40,height:40,child:Icon(Icons.add,color:Color(0xff062b2a),size:22)),
+      child:SizedBox(width:40,height:40,child:Icon(Icons.add,color:scheme.onPrimary,size:22)),
      )),
     ]),
    )),
@@ -341,15 +342,37 @@ class _OrderDetailsState extends State<OrderDetails> {
     ])),
     Card(child:Column(children:[
      ListTile(title:const Text('Файлы и сообщения'),trailing:Text('${files.length+messages.length}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.bold))),
-     if(files.isNotEmpty)SizedBox(height:94,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:files.take(5).map((f)=>Padding(padding:const EdgeInsets.only(right:8),child:InkWell(onTap:()=>previewAttachment(f),child:Container(width:82,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_fileIcon(f['name'] as String),size:30),Padding(padding:const EdgeInsets.all(5),child:Text(f['name'] as String,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:10)))]))))).toList())),
+     if(files.isNotEmpty)SizedBox(height:94,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:files.take(5).map((f)=>Padding(padding:const EdgeInsets.only(right:8),child:InkWell(onTap:()=>previewAttachment(f),child:Container(width:82,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[_fileThumbnail(f,size:48),Padding(padding:const EdgeInsets.all(5),child:Text(f['name'] as String,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:10)))]))))).toList())),
      Builder(builder:(tabContext)=>Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(1),icon:const Icon(Icons.attach_file),label:const Text('Файлы'))),const SizedBox(width:8),Expanded(child:FilledButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(2),icon:const Icon(Icons.chat_bubble_outline),label:const Text('Открыть чат')))])))
     ])),
     const SizedBox(height:8),FilledButton.icon(onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)Navigator.pop(context,true);},icon:const Icon(Icons.edit),label:const Text('Изменить заказ')),
    ]),
-   Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Документы и изображения')),FilledButton.icon(onPressed:addFiles,icon:const Icon(Icons.attach_file),label:const Text('Добавить'))])),Expanded(child:files.isEmpty?const Center(child:Text('Файлов пока нет')):ListView(children:files.map((f)=>Card(child:ListTile(leading:Icon(_fileIcon((f['name'] as String))),title:Text(f['name'] as String),subtitle:Text('${_sizeText(val(f['size']))} · ${DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(f['added_at'] as String))}'),onTap:()=>previewAttachment(f),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>removeFile(f['id'] as int))))).toList()))]),
+   Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Документы и изображения')),FilledButton.icon(onPressed:addFiles,icon:const Icon(Icons.attach_file),label:const Text('Добавить'))])),Expanded(child:files.isEmpty?const Center(child:Text('Файлов пока нет')):ListView(children:files.map((f)=>Card(child:ListTile(leading:_fileThumbnail(f,size:54),title:Text(f['name'] as String),subtitle:Text('${_sizeText(val(f['size']))} · ${DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(f['added_at'] as String))}'),onTap:()=>previewAttachment(f),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>removeFile(f['id'] as int))))).toList()))]),
    Column(children:[Expanded(child:messages.isEmpty?const Center(child:Text('Сообщений пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)]))))).toList())),SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Написать сообщение',border:OutlineInputBorder()))),IconButton(onPressed:sendMessage,icon:const Icon(Icons.send))])))]),
   ])
  ));
+ bool _isImageFile(String name)=>RegExp(r'\.(jpg|jpeg|png|gif|webp|bmp|heic)final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
+ String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
+}
+
+class MZSearchDelegate extends SearchDelegate<void>{
+ final List<Map<String,Object?>> orders,clients,transactions,files,messages;final Future<void> Function(Map<String,Object?>) onOrder;final Future<void> Function(Map<String,Object?>) onClient;
+ MZSearchDelegate({required this.orders,required this.clients,required this.transactions,required this.files,required this.messages,required this.onOrder,required this.onClient});
+ @override String get searchFieldLabel=>'Поиск по всем разделам';
+ @override List<Widget>? buildActions(BuildContext context)=>[IconButton(onPressed:()=>query='',icon:const Icon(Icons.clear))];
+ @override Widget? buildLeading(BuildContext context)=>IconButton(onPressed:()=>close(context,null),icon:const Icon(Icons.arrow_back));
+ @override Widget buildResults(BuildContext context)=>_results();
+ @override Widget buildSuggestions(BuildContext context)=>_results();
+ Widget _results(){final q=query.trim().toLowerCase();if(q.isEmpty)return const Center(child:Text('Введите номер заказа, клиента, сумму или слово из комментария'));final matchingOrders=orders.where((r)=>['number','customer','address','note','accepted','completed','status','area','rate','fixed_amount','contract_amount','advances_paid'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))||moneyFormat.format(accrued(r)).toLowerCase().contains(q)||moneyFormat.format(debt(r)).toLowerCase().contains(q)).toList();final matchingClients=clients.where((r)=>['name','phone','address','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingTransactions=transactions.where((r)=>['type','date','amount','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingFiles=files.where((r)=>(r['name']??'').toString().toLowerCase().contains(q)).toList();final matchingMessages=messages.where((r)=>(r['text']??'').toString().toLowerCase().contains(q)).toList();return ListView(children:[if(matchingOrders.isNotEmpty)const ListTile(title:Text('Заказы')), ...matchingOrders.map((r)=>ListTile(leading:const Icon(Icons.receipt_long),title:Text('Заказ №${r['number']}'),subtitle:Text('${r['customer']} · ${r['accepted']??''}'),onTap:()=>onOrder(r))),if(matchingClients.isNotEmpty)const ListTile(title:Text('Клиенты')), ...matchingClients.map((r)=>ListTile(leading:const Icon(Icons.person_outline),title:Text(r['name'] as String),subtitle:Text(r['phone'] as String),onTap:()=>onClient(r))),if(matchingTransactions.isNotEmpty)const ListTile(title:Text('Финансы')), ...matchingTransactions.map((r)=>ListTile(leading:const Icon(Icons.account_balance_wallet_outlined),title:Text('${r['type']=='payment'?'Поступление':'Выплата'} · ${moneyFormat.format(val(r['amount']))}'),subtitle:Text('${r['date']} · ${r['note']??''}'))),if(matchingFiles.isNotEmpty)const ListTile(title:Text('Файлы')), ...matchingFiles.map((r)=>ListTile(leading:const Icon(Icons.attach_file),title:Text(r['name'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingMessages.isNotEmpty)const ListTile(title:Text('Сообщения')), ...matchingMessages.map((r)=>ListTile(leading:const Icon(Icons.chat_bubble_outline),title:Text((r['text'] as String).length>80?'${(r['text'] as String).substring(0,80)}…':r['text'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingOrders.isEmpty&&matchingClients.isEmpty&&matchingTransactions.isEmpty&&matchingFiles.isEmpty&&matchingMessages.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Ничего не найдено')))]);}
+},caseSensitive:false).hasMatch(name);
+ Widget _fileThumbnail(Map<String,Object?> item,{double size=54}){
+  final name=(item['name']??'').toString();
+  final data=item['data'];
+  if(_isImageFile(name)&&data is Uint8List){
+   return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:size,height:size,child:Image.memory(data,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image_outlined)))));
+  }
+  return Container(width:size,height:size,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(10)),child:Icon(_fileIcon(name),size:size*.48,color:Theme.of(context).colorScheme.primary));
+ }
  IconData _fileIcon(String name){final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
  String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
 }
