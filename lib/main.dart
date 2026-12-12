@@ -53,12 +53,12 @@ class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZAp
 class _MZAppState extends State<MZApp>{
  bool dark=true;int accent=0xff168df5;double scale=.6;
  @override void initState(){super.initState();load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();if(!(p.getBool('uiScaleV2')??false)){await p.setDouble('uiScale',.6);await p.setBool('uiScaleV2',true);}if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
- Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();if(!(p.getBool('uiScaleV2')??false)){await p.setDouble('uiScale',.6);await p.setBool('uiScaleV2',true);}if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=(p.getDouble('uiScale')??.6).clamp(.6,1.0).toDouble();});}
+ Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);final normalized=s.clamp(.6,1.0).toDouble();await p.setDouble('uiScale',normalized);if(mounted)setState((){dark=d;accent=c;scale=normalized;});}
  @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
- theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent))),
- darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff0c111b),cardColor:const Color(0xff182232)),
- builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.4).toDouble();final size=Size(m.size.width/s,m.size.height/s);return Transform.scale(scale:s,alignment:Alignment.topLeft,child:SizedBox(width:size.width,height:size.height,child:MediaQuery(data:m.copyWith(size:size,textScaler:TextScaler.noScaling,padding:EdgeInsets.fromLTRB(m.padding.left/s,m.padding.top/s,m.padding.right/s,m.padding.bottom/s)),child:child??const SizedBox())));},
+ theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent)),visualDensity:VisualDensity(horizontal:(scale.clamp(.6,1.0)-1)*4,vertical:(scale.clamp(.6,1.0)-1)*4),iconTheme:IconThemeData(size:24*scale.clamp(.6,1.0)),appBarTheme:AppBarTheme(toolbarHeight:56*scale.clamp(.6,1.0)),listTileTheme:ListTileThemeData(minVerticalPadding:4*scale.clamp(.6,1.0),dense:scale<.85),inputDecorationTheme:InputDecorationTheme(isDense:scale<.85,contentPadding:EdgeInsets.symmetric(horizontal:12*scale.clamp(.6,1.0),vertical:16*scale.clamp(.6,1.0)))),
+ darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff0c111b),cardColor:const Color(0xff182232),visualDensity:VisualDensity(horizontal:(scale.clamp(.6,1.0)-1)*4,vertical:(scale.clamp(.6,1.0)-1)*4),iconTheme:IconThemeData(size:24*scale.clamp(.6,1.0)),appBarTheme:AppBarTheme(toolbarHeight:56*scale.clamp(.6,1.0)),listTileTheme:ListTileThemeData(minVerticalPadding:4*scale.clamp(.6,1.0),dense:scale<.85),inputDecorationTheme:InputDecorationTheme(isDense:scale<.85,contentPadding:EdgeInsets.symmetric(horizontal:12*scale.clamp(.6,1.0),vertical:16*scale.clamp(.6,1.0)))),
+ builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.0).toDouble();return MediaQuery(data:m.copyWith(textScaler:TextScaler.linear(s)),child:child??const SizedBox());},
  home:MZHome(dark:dark,accent:accent,scale:scale,onSettings:settings));
 }
 class MZHome extends StatefulWidget{
@@ -72,6 +72,7 @@ class _MZHomeState extends State<MZHome>{
  Future<void> refresh()async{final db=await openMZDatabase();final o=await db.query('orders',orderBy:'id DESC');final t=await db.query('financial_transactions',orderBy:'id DESC');final cl=await db.query('clients',orderBy:'name COLLATE NOCASE');final fs=await db.query('order_files',orderBy:'id DESC');final ms=await db.query('order_messages',orderBy:'id DESC');if(mounted)setState((){orders=o;transactions=t;clients=cl;allFiles=fs;allMessages=ms;});}
  Future<void> editClient([Map<String,Object?>? row])async{final name=TextEditingController(text:'${row?['name']??''}'),phone=TextEditingController(text:'${row?['phone']??''}'),address=TextEditingController(text:'${row?['address']??''}'),note=TextEditingController(text:'${row?['note']??''}');final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(row==null?'Новый клиент':'Изменить клиента'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Имя / название')),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Телефон')),TextField(controller:address,decoration:const InputDecoration(labelText:'Адрес')),TextField(controller:note,decoration:const InputDecoration(labelText:'Комментарий'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))]));if(ok==true&&name.text.trim().isNotEmpty){final db=await openMZDatabase();final data={'name':name.text.trim(),'phone':phone.text.trim(),'address':address.text.trim(),'note':note.text.trim()};if(row==null){await db.insert('clients',data);}else{final oldName=(row['name']??'').toString();await db.update('clients',data,where:'id=?',whereArgs:[row['id']]);if(oldName!=name.text.trim())await db.update('orders',{'customer':name.text.trim()},where:'customer=?',whereArgs:[oldName]);}await refresh();}name.dispose();phone.dispose();address.dispose();note.dispose();}
  Future<void> editOrder([Map<String,Object?>? row])async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:row)));if(ok==true)refresh();}
+ Future<void> openOrderCardSettings()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>const OrderTemplateSettings()));}
  Future<void> openOrderDetails(Map<String,Object?> row)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetails(order:row)));refresh();}
  void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
  Future<void> globalSearch()async{final q=TextEditingController();await showSearch(context:context,delegate:MZSearchDelegate(orders:orders,clients:clients,transactions:transactions,files:allFiles,messages:allMessages,onOrder:openOrderDetails,onClient:editClient));q.dispose();}
@@ -114,7 +115,7 @@ class _MZHomeState extends State<MZHome>{
    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[
      Expanded(child:Text('Заказы',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.bold))),
-     IconButton(onPressed:()=>setState(()=>orderFilter=orderFilter==0?1:0),icon:const Icon(Icons.filter_list)),
+     IconButton(tooltip:'Настроить карточку заказа и шаблон',onPressed:openOrderCardSettings,icon:const Icon(Icons.tune)),
     ])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
      statusCard('В работе',working,Icons.work_outline,const Color(0xff329cf5),0),
@@ -189,8 +190,7 @@ class _MZHomeState extends State<MZHome>{
     const colors=[0xff168df5,0xff19c6b5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58,0xffe0a52b,0xff64748b,0xffe56b6f,0xff8b9cf6,0xfff08a4b];
   return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
    Card(child:SwitchListTile(title:const Text('Тёмная тема'),value:widget.dark,onChanged:(v)=>widget.onSettings(v,widget.accent,widget.scale))),
-   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.6,max:1.4,divisions:16,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет оформления, кнопок и навигации')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))])),
-   Card(child:ListTile(leading:const Icon(Icons.tune),title:const Text('Настройки шаблона заказа'),subtitle:const Text('Свои поля, типы и порядок отображения'),trailing:const Icon(Icons.chevron_right),onTap:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>const OrderTemplateSettings()));})),
+   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale.clamp(.6,1.0)*100).round()}%')),Slider(min:.6,max:1.0,divisions:8,value:widget.scale.clamp(.6,1.0).toDouble(),onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет оформления, кнопок и навигации')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))])),
   ]);
  }
  Widget _navItem(int index,IconData icon,String label){
@@ -328,14 +328,14 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
   await load();
  }
  @override Widget build(BuildContext context)=>Scaffold(
-  appBar:AppBar(title:const Text('Шаблон заказа')),
+  appBar:AppBar(title:const Text('Настройка карточки заказа')),
   body:ListView(
    padding:const EdgeInsets.all(14),
    children:[
-    const Text('Дополнительные поля',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+    const Text('Поля карточки заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(
      padding:EdgeInsets.symmetric(vertical:8),
-     child:Text('Создавайте собственные поля для заказов. Они сохраняются отдельно в каждой карточке. Можно менять название, тип, видимость и порядок.'),
+     child:Text('Здесь настраивается шаблон карточки заказа: добавляйте собственные поля, меняйте названия и типы данных, скрывайте ненужные поля и задавайте порядок. Значения сохраняются отдельно в каждом заказе.'),
     ),
     ...fields.asMap().entries.map((entry){
      final index=entry.key;final row=entry.value;
