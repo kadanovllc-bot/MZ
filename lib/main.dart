@@ -13,7 +13,9 @@ final moneyFormat = NumberFormat.currency(locale:'ru_RU',symbol:'₽',decimalDig
 double val(Object? v)=>(v as num?)?.toDouble()??0;
 double parse(String s)=>double.tryParse(s.replaceAll(' ','').replaceAll(',','.'))??0;
 
-Future<Database> openMZDatabase() async {\n final dbPath=path.join(await getDatabasesPath(),'mz.db');\n return openDatabase(dbPath,version:7,
+Future<Database> openMZDatabase() async {
+ final dbPath=path.join(await getDatabasesPath(),'mz.db');
+ return openDatabase(dbPath,version:7,
  onUpgrade:(db,oldVersion,newVersion)async{
   if(oldVersion<2)await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
   if(oldVersion<3){await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");}
