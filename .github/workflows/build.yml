@@ -26,27 +26,36 @@ jobs:
           import re
 
           root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          files = list(root.glob("*/android/build.gradle")) + list(root.glob("*/android/build.gradle.kts"))
+          gradle_files = list(root.rglob("build.gradle")) + list(root.rglob("build.gradle.kts"))
+          if not gradle_files:
+              raise SystemExit("ERROR: No cached Android plugin Gradle files found.")
+
+          target_files = [p for p in gradle_files if p.parent.parent.name.startswith("file_picker-")]
+          if not target_files:
+              raise SystemExit("ERROR: file_picker Android Gradle file was not found.")
+
           changed = []
-          inspected = []
-          for file in files:
+          for file in gradle_files:
               source = file.read_text()
               updated = re.sub(
-                  r'(compileSdkVersion\s+|compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)',
-                  r'\g<1>36',
+                  r'(\\bcompileSdk(?:Version)?\\s*(?:=\\s*)?)(?:flutter\\.compileSdkVersion|[0-9]+)',
+                  r'\\g<1>36',
                   source
               )
-              inspected.append(str(file))
               if updated != source:
                   file.write_text(updated)
                   changed.append(str(file))
 
-          print(f"Inspected {len(inspected)} Android plugin Gradle files.")
+          for file in target_files:
+              content = file.read_text()
+              if not re.search(r'\\bcompileSdk(?:Version)?\\s*(?:=\\s*)?36\\b', content):
+                  raise SystemExit(f"ERROR: file_picker compileSdk was not raised to 36: {file}")
+
+          print(f"Inspected {len(gradle_files)} Android plugin Gradle files.")
           print("Patched plugin compile SDK in:")
           for file in changed:
               print(file)
-          if not changed:
-              raise SystemExit("ERROR: No Android plugin Gradle files were patched; refusing to build.")
+          print("Verified file_picker compiles against Android API 36.")
           PY
       - run: flutter analyze lib/main.dart --no-fatal-infos
       - run: flutter build apk --release
