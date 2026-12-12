@@ -3,24 +3,31 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as path;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
 
 final dateFormat = DateFormat('dd.MM.yyyy');
 final moneyFormat = NumberFormat.currency(locale:'ru_RU',symbol:'₽',decimalDigits:0);
 double val(Object? v)=>(v as num?)?.toDouble()??0;
 double parse(String s)=>double.tryParse(s.replaceAll(' ','').replaceAll(',','.'))??0;
 
-Future<Database> openMZDatabase()=>openDatabase(path.join(await getDatabasesPath(),'mz.db'),version:6,
+Future<Database> openMZDatabase()=>openDatabase(path.join(await getDatabasesPath(),'mz.db'),version:7,
  onUpgrade:(db,oldVersion,newVersion)async{
   if(oldVersion<2)await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
   if(oldVersion<3){await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");}
   if(oldVersion<4)await db.execute("ALTER TABLE orders ADD COLUMN advances_paid REAL NOT NULL DEFAULT 0");
   if(oldVersion<5){await db.execute("ALTER TABLE orders ADD COLUMN calculation_type TEXT NOT NULL DEFAULT 'area'");await db.execute("ALTER TABLE orders ADD COLUMN fixed_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN contract_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN percent_rate REAL NOT NULL DEFAULT 0");}
   if(oldVersion<6)await db.execute('CREATE TABLE IF NOT EXISTS financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
+  if(oldVersion<7){await db.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'work'");await db.execute('CREATE TABLE IF NOT EXISTS order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');await db.execute('CREATE TABLE IF NOT EXISTS order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');}
  },
  onCreate:(db,v)async{
-  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0)");
+  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'work')");
   await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT,amount REAL,note TEXT)');
   await db.execute('CREATE TABLE financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
+  await db.execute('CREATE TABLE order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');
+  await db.execute('CREATE TABLE order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');
  });
 double accrued(Map<String,Object?> r){
  final t=(r['calculation_type']??'area').toString();
@@ -74,7 +81,7 @@ class _MZHomeState extends State<MZHome>{
   return Column(children:[
    Padding(padding:const EdgeInsets.fromLTRB(16,12,8,4),child:Row(children:[Expanded(child:Text('Заказы',style:Theme.of(context).textTheme.headlineMedium)),IconButton(onPressed:()=>editOrder(),icon:const Icon(Icons.add_circle,color:Color(0xff168df5),size:32))])),
    Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('В работе')),ButtonSegment(value:1,label:Text('Выполненные'))],selected:{orderFilter},onSelectionChanged:(v)=>setState(()=>orderFilter=v.first))),
-   Expanded(child:visible.isEmpty?Center(child:Text(orderFilter==0?'Нет заказов в работе':'Нет выполненных заказов')):ListView(padding:const EdgeInsets.all(12),children:visible.map((r){final d=debt(r);return Card(child:ListTile(title:Text('№${r['number']} · ${r['customer']??'Без заказчика'}'),subtitle:Text('${r['accepted']??''} · Начислено: ${moneyFormat.format(accrued(r))}\nОстаток: ${moneyFormat.format(d)}'),isThreeLine:true,trailing:Icon(orderFilter==0?Icons.timelapse:Icons.check_circle,color:orderFilter==0?Colors.orange:Colors.green),onTap:()=>openOrderDetails(r)));}).toList()))
+   Expanded(child:visible.isEmpty?Center(child:Text(orderFilter==0?'Нет заказов в работе':'Нет выполненных заказов')):ListView(padding:const EdgeInsets.all(12),children:visible.map((r){final d=debt(r);return Card(child:ListTile(title:Text('№${r['number']} · ${r['customer']??'Без заказчика'}'),subtitle:Text('${r['accepted']??''} · ${r['address']??''}'),trailing:Icon(orderFilter==0?Icons.timelapse:Icons.check_circle,color:orderFilter==0?Colors.orange:Colors.green),onTap:()=>openOrderDetails(r)));}).toList()))
   ]);
  }
  Widget reportsPage(){final grouped=<String,double>{};for(final r in orders){final name=(r['customer']??'Без заказчика').toString();grouped[name]=(grouped[name]??0)+accrued(r);}if(grouped.isEmpty)return const Center(child:Text('Пока нет данных для отчёта'));return ListView(padding:const EdgeInsets.all(16),children:[Text('Отчёты',style:Theme.of(context).textTheme.headlineMedium),...grouped.entries.map((e)=>Card(child:ListTile(title:Text(e.key),trailing:Text(moneyFormat.format(e.value))))) ]);}
@@ -124,4 +131,49 @@ class _OrderFormState extends State<OrderForm>{
    if(widget.order==null){await db.insert('orders',values);}else{await db.update('orders',values,where:'id=?',whereArgs:[widget.order!['id']]);}if(mounted)Navigator.pop(context,true);
   },child:Text(widget.order==null?'Сохранить заказ':'Сохранить изменения'))
  ]));
+}
+
+class OrderDetails extends StatefulWidget {
+ final Map<String,Object?> order;
+ const OrderDetails({super.key,required this.order});
+ @override State<OrderDetails> createState()=>_OrderDetailsState();
+}
+class _OrderDetailsState extends State<OrderDetails> {
+ List<Map<String,Object?>> files=[],messages=[];
+ final message=TextEditingController();
+ int get orderId=>widget.order['id'] as int;
+ @override void initState(){super.initState();load();}
+ @override void dispose(){message.dispose();super.dispose();}
+ Future<void> load()async{final db=await openMZDatabase();final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');if(mounted)setState((){files=f;messages=m;});}
+ Future<void> addFiles()async{
+  final picked=await FilePicker.platform.pickFiles(allowMultiple:true,withData:true,type:FileType.any);
+  if(picked==null)return;
+  final db=await openMZDatabase();
+  for(final file in picked.files){final bytes=file.bytes;if(bytes==null)continue;await db.insert('order_files',{'order_id':orderId,'name':file.name,'mime':file.extension,'size':file.size,'data':bytes,'added_at':DateTime.now().toIso8601String()});}
+  await load();
+ }
+ Future<void> openAttachment(Map<String,Object?> item)async{
+  final dir=await getTemporaryDirectory();final safe=(item['name'] as String).replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  final file=File(path.join(dir.path,'mz_${item['id']}_$safe'));await file.writeAsBytes(item['data'] as List<int>,flush:true);await OpenFilex.open(file.path);
+ }
+ Future<void> removeFile(int id)async{final db=await openMZDatabase();await db.delete('order_files',where:'id=?',whereArgs:[id]);await load();}
+ Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
+ @override Widget build(BuildContext context)=>DefaultTabController(length:3,child:Scaffold(
+  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Сообщения')])),
+  body:TabBarView(children:[
+   ListView(padding:const EdgeInsets.all(16),children:[
+    ListTile(title:const Text('Заказчик'),subtitle:Text('${widget.order['customer']??'Не указан'}')),
+    ListTile(title:const Text('Адрес'),subtitle:Text('${widget.order['address']??'Не указан'}')),
+    ListTile(title:const Text('Дата принятия'),subtitle:Text('${widget.order['accepted']??''}')),
+    ListTile(title:const Text('Дата выполнения'),subtitle:Text('${widget.order['completed']??''}')),
+    ListTile(title:const Text('Статус'),subtitle:Text(widget.order['status']=='done'?'Выполнен':'В работе')),
+    ListTile(title:const Text('Комментарий'),subtitle:Text('${widget.order['note']??'Нет комментария'}')),
+    const SizedBox(height:12),FilledButton.icon(onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:widget.order)));if(ok==true&&mounted)Navigator.pop(context,true);},icon:const Icon(Icons.edit),label:const Text('Изменить заказ')),
+   ]),
+   Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Документы и изображения')),FilledButton.icon(onPressed:addFiles,icon:const Icon(Icons.attach_file),label:const Text('Добавить'))])),Expanded(child:files.isEmpty?const Center(child:Text('Файлов пока нет')):ListView(children:files.map((f)=>Card(child:ListTile(leading:Icon(_fileIcon((f['name'] as String))),title:Text(f['name'] as String),subtitle:Text('${_sizeText(val(f['size']))} · ${DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(f['added_at'] as String))}'),onTap:()=>openAttachment(f),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>removeFile(f['id'] as int))))).toList()))]),
+   Column(children:[Expanded(child:messages.isEmpty?const Center(child:Text('Сообщений пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)]))))).toList())),SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Написать сообщение',border:OutlineInputBorder()))),IconButton(onPressed:sendMessage,icon:const Icon(Icons.send))])))]),
+  ])
+ ));
+ IconData _fileIcon(String name){final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
+ String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
 }
