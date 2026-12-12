@@ -352,7 +352,23 @@ class _OrderDetailsState extends State<OrderDetails> {
    Column(children:[Expanded(child:messages.isEmpty?const Center(child:Text('Сообщений пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)]))))).toList())),SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Написать сообщение',border:OutlineInputBorder()))),IconButton(onPressed:sendMessage,icon:const Icon(Icons.send))])))]),
   ])
  ));
- bool _isImageFile(String name)=>RegExp(r'\.(jpg|jpeg|png|gif|webp|bmp|heic)final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
+ bool _isImageFile(String name)=>RegExp(r'\\.(jpg|jpeg|png|gif|webp|bmp|heic)$',caseSensitive:false).hasMatch(name);
+ Widget _fileThumbnail(Map<String,Object?> item,{double size=54}){
+  final name=(item['name']??'').toString();
+  final data=item['data'];
+  if(_isImageFile(name)&&data is Uint8List){
+   return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:size,height:size,child:Image.memory(data,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image_outlined)))));
+  }
+  return Container(width:size,height:size,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(10)),child:Icon(_fileIcon(name),size:size*.48,color:Theme.of(context).colorScheme.primary));
+ }
+ IconData _fileIcon(String name){
+  final n=name.toLowerCase();
+  if(n.endsWith('.pdf'))return Icons.picture_as_pdf;
+  if(_isImageFile(n))return Icons.image;
+  if(RegExp(r'\\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;
+  if(RegExp(r'\\.(doc|docx|txt)$').hasMatch(n))return Icons.description;
+  return Icons.insert_drive_file;
+ }
  String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
 }
 
