@@ -16,17 +16,20 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android --project-name mz .
-      - name: Apply MZ app icon
+      - name: Apply MZ raven app icon
         run: |
           mkdir -p android/app/src/main/res/drawable
           cat > android/app/src/main/res/drawable/mz_launcher.xml <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#0B111B" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#12C9C0" android:pathData="M17,27h12l17,24 17,-24h12v55h-13v-34l-16,22 -16,-22v34h-13z"/>
-              <path android:fillColor="#E7F0F6" android:pathData="M65,27h27v10l-18,24h18v12h-38v-10l18,-24h-7z"/>
-              <path android:fillColor="#00D5D0" android:pathData="M72,18l10,-8 1,7 10,-4 -2,7 -12,4 -1,-7z"/>
+              <path android:fillColor="#F4F7FA" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#20C8D2" android:pathData="M83,0h25v108h-25z" android:rotation="42" android:pivotX="95" android:pivotY="54"/>
+              <path android:fillColor="#111B27" android:pathData="M10,59 L18,42 L26,25 L42,15 L62,12 L77,20 L86,31 L103,39 L88,45 L76,44 L69,56 L58,64 L42,63 L31,72 L18,72 L24,61 Z"/>
+              <path android:fillColor="#111B27" android:pathData="M18,57 L7,67 L27,67 L37,61 Z"/>
+              <path android:fillColor="#20C8D2" android:pathData="M69,28a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0"/>
+              <path android:fillColor="#F4F7FA" android:pathData="M14,82 L14,72 L21,72 L30,82 L39,72 L46,72 L46,100 L38,100 L38,84 L30,93 L22,84 L22,100 L14,100 Z"/>
+              <path android:fillColor="#111B27" android:pathData="M56,76 C62,70 80,70 86,76 C90,80 87,85 82,87 C90,89 91,96 85,100 C78,105 62,103 56,98 L61,91 C66,96 77,97 81,94 C84,91 79,89 72,89 L67,89 L67,82 L73,82 C80,82 83,80 80,78 C76,75 66,77 61,81 Z"/>
           </vector>
           XML
           sed -i 's|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/mz_launcher"|' android/app/src/main/AndroidManifest.xml
