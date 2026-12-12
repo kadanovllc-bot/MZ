@@ -46,12 +46,12 @@ class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZAp
 class _MZAppState extends State<MZApp>{
  bool dark=true;int accent=0xff168df5;double scale=.6;
  @override void initState(){super.initState();currentOrder=Map<String,Object?>.from(widget.order);load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();if(!(p.getBool('uiScaleV2')??false)){await p.setDouble('uiScale',.6);await p.setBool('uiScaleV2',true);}if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
  Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
  @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
  theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent))),
  darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff0c111b),cardColor:const Color(0xff182232)),
- builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.4);final size=Size(m.size.width/s,m.size.height/s);return Transform.scale(scale:s,alignment:Alignment.topLeft,child:SizedBox(width:size.width,height:size.height,child:MediaQuery(data:m.copyWith(size:size,textScaler:TextScaler.noScaling,padding:EdgeInsets.fromLTRB(m.padding.left/s,m.padding.top/s,m.padding.right/s,m.padding.bottom/s)),child:child??const SizedBox())));},
+ builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.4).toDouble();final size=Size(m.size.width/s,m.size.height/s);return Transform.scale(scale:s,alignment:Alignment.topLeft,child:SizedBox(width:size.width,height:size.height,child:MediaQuery(data:m.copyWith(size:size,textScaler:TextScaler.noScaling,padding:EdgeInsets.fromLTRB(m.padding.left/s,m.padding.top/s,m.padding.right/s,m.padding.bottom/s)),child:child??const SizedBox())));},
  home:MZHome(dark:dark,accent:accent,scale:scale,onSettings:settings));
 }
 class MZHome extends StatefulWidget{
@@ -198,7 +198,7 @@ class _MZHomeState extends State<MZHome>{
      Material(color:teal,shape:const CircleBorder(),elevation:5,child:InkWell(
       customBorder:const CircleBorder(),
       onTap:()=>editOrder(),
-      child:const SizedBox(width:48,height:48,child:Icon(Icons.add,color:Color(0xff062b2a),size:25)),
+      child:const SizedBox(width:40,height:40,child:Icon(Icons.add,color:Color(0xff062b2a),size:22)),
      )),
     ]),
    )),
@@ -248,6 +248,7 @@ class _OrderDetailsState extends State<OrderDetails> {
  @override void dispose(){message.dispose();super.dispose();}
  Future<void> load()async{final db=await openMZDatabase();final latest=await db.query('orders',where:'id=?',whereArgs:[orderId],limit:1);final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');if(mounted)setState((){if(latest.isNotEmpty)currentOrder=latest.first;files=f;messages=m;});}
  Future<void> editAmount(String field,String title)async{final controller=TextEditingController(text:'${currentOrder[field]??0}');final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))]));final n=parse(controller.text);controller.dispose();if(ok!=true||n<0)return;final old=val(currentOrder[field]);final db=await openMZDatabase();await db.update('orders',{field:n},where:'id=?',whereArgs:[orderId]);if(field=='advances_paid'&&n!=old){await db.insert('financial_transactions',{'order_id':orderId,'type':n>old?'payment':'expense','date':dateFormat.format(DateTime.now()),'amount':(n-old).abs(),'note':'Корректировка суммы в карточке заказа'});}await load();}
+ Future<void> addPayment()async{final controller=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Добавить оплату'),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Сумма, ₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Добавить'))]));final n=parse(controller.text);controller.dispose();if(ok!=true||n<=0)return;final db=await openMZDatabase();await db.update('orders',{'advances_paid':val(currentOrder['advances_paid'])+n},where:'id=?',whereArgs:[orderId]);await db.insert('financial_transactions',{'order_id':orderId,'type':'payment','date':dateFormat.format(DateTime.now()),'amount':n,'note':'Оплата из карточки заказа'});await load();}
  Future<void> addFiles()async{
   final picked=await FilePicker.platform.pickFiles(allowMultiple:true,withData:true,type:FileType.any);
   if(picked==null)return;
@@ -291,6 +292,9 @@ class _OrderDetailsState extends State<OrderDetails> {
      const SizedBox(height:12),
      Row(children:[Expanded(child:_detailLine('Начислено',moneyFormat.format(accrued(currentOrder)))),IconButton(tooltip:'Изменить сумму',onPressed:()=>editAmount(currentOrder['calculation_type']=='fixed'?'fixed_amount':currentOrder['calculation_type']=='percent'?'contract_amount':'rate',currentOrder['calculation_type']=='fixed'?'Фиксированная оплата':currentOrder['calculation_type']=='percent'?'Сумма договора':'Цена за м²'),icon:const Icon(Icons.edit_outlined,size:18))]),
      Row(children:[Expanded(child:_detailLine('Аванс',moneyFormat.format(val(currentOrder['advances_paid'])))),IconButton(tooltip:'Изменить аванс',onPressed:()=>editAmount('advances_paid','Авансы и оплаты'),icon:const Icon(Icons.edit_outlined,size:18))]),
+     Row(children:[Expanded(child:_detailLine('Доход за замер',moneyFormat.format(val(currentOrder['measurement_price'])))),IconButton(onPressed:()=>editAmount('measurement_price','Доход за замер'),icon:const Icon(Icons.edit_outlined,size:18))]),
+     Row(children:[Expanded(child:_detailLine('Штраф',moneyFormat.format(val(currentOrder['penalty'])))),IconButton(onPressed:()=>editAmount('penalty','Штраф'),icon:const Icon(Icons.edit_outlined,size:18))]),
+     Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:addPayment,icon:const Icon(Icons.add),label:const Text('Добавить оплату'))),
      const Divider(height:22),
      _detailLine('Остаток к выплате',moneyFormat.format(debt(currentOrder)),highlight:true),
     ]))),
