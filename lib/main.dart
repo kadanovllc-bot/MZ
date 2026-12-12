@@ -45,7 +45,7 @@ void main()=>runApp(const MZApp());
 class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
 class _MZAppState extends State<MZApp>{
  bool dark=true;int accent=0xff168df5;double scale=.6;
- @override void initState(){super.initState();currentOrder=Map<String,Object?>.from(widget.order);load();}
+ @override void initState(){super.initState();load();}
  Future<void> load()async{final p=await SharedPreferences.getInstance();if(!(p.getBool('uiScaleV2')??false)){await p.setDouble('uiScale',.6);await p.setBool('uiScaleV2',true);}if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
  Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
  @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
@@ -244,7 +244,7 @@ class _OrderDetailsState extends State<OrderDetails> {
  late Map<String,Object?> currentOrder;
  final message=TextEditingController();
  int get orderId=>widget.order['id'] as int;
- @override void initState(){super.initState();load();}
+ @override void initState(){super.initState();currentOrder=Map<String,Object?>.from(widget.order);load();}
  @override void dispose(){message.dispose();super.dispose();}
  Future<void> load()async{final db=await openMZDatabase();final latest=await db.query('orders',where:'id=?',whereArgs:[orderId],limit:1);final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');if(mounted)setState((){if(latest.isNotEmpty)currentOrder=latest.first;files=f;messages=m;});}
  Future<void> editAmount(String field,String title)async{final controller=TextEditingController(text:'${currentOrder[field]??0}');final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))]));final n=parse(controller.text);controller.dispose();if(ok!=true||n<0)return;final old=val(currentOrder[field]);final db=await openMZDatabase();await db.update('orders',{field:n},where:'id=?',whereArgs:[orderId]);if(field=='advances_paid'&&n!=old){await db.insert('financial_transactions',{'order_id':orderId,'type':n>old?'payment':'expense','date':dateFormat.format(DateTime.now()),'amount':(n-old).abs(),'note':'Корректировка суммы в карточке заказа'});}await load();}
@@ -262,7 +262,7 @@ class _OrderDetailsState extends State<OrderDetails> {
   if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(name)){
    await showDialog(context:context,builder:(c)=>Dialog(child:Column(mainAxisSize:MainAxisSize.min,children:[
     Padding(padding:const EdgeInsets.all(12),child:Text(item['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),
-    Flexible(child:InteractiveViewer(child:Image.memory(bytes,fit:BoxFit.contain))),
+    SizedBox(height:MediaQuery.of(context).size.height*.65,child:InteractiveViewer(child:Image.memory(bytes,fit:BoxFit.contain))),
     TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))
    ])));
    return;
