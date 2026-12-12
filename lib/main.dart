@@ -160,15 +160,15 @@ class _MZHomeState extends State<MZHome>{
    child:AnimatedContainer(
     duration:const Duration(milliseconds:220),
     curve:Curves.easeOutCubic,
-    margin:const EdgeInsets.all(4),
-    padding:const EdgeInsets.symmetric(vertical:3,horizontal:1),
+    margin:const EdgeInsets.symmetric(horizontal:2,vertical:1),
+    padding:const EdgeInsets.symmetric(vertical:1,horizontal:1),
     decoration:BoxDecoration(color:selected?teal.withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(24)),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
-     Icon(icon,color:selected?teal:Colors.white70,size:17),
-     const SizedBox(height:3),
-     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:8,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
+     Icon(icon,color:selected?teal:Colors.white70,size:15),
      const SizedBox(height:2),
-     Container(width:6,height:6,decoration:BoxDecoration(color:selected?teal:Colors.transparent,shape:BoxShape.circle)),
+     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:7.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
+     const SizedBox(height:2),
+     Container(width:4,height:4,decoration:BoxDecoration(color:selected?teal:Colors.transparent,shape:BoxShape.circle)),
     ]),
    ),
   ));
