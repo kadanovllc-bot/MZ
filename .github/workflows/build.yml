@@ -19,6 +19,27 @@ jobs:
       - name: Set Android compile SDK
         run: sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
       - run: flutter pub get
+      - name: Set Android plugin compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          patterns = [
+              (re.compile(r'(compileSdkVersion\\s+)[0-9]+'), r'\\g<1>36'),
+              (re.compile(r'(compileSdk\\s*=\\s*)[0-9]+'), r'\\g<1>36'),
+          ]
+          changed = []
+          for file in root.glob('*/android/build.gradle*'):
+              source = file.read_text()
+              updated = source
+              for pattern, replacement in patterns:
+                  updated = pattern.sub(replacement, updated)
+              if updated != source:
+                  file.write_text(updated)
+                  changed.append(str(file))
+          print("Patched plugin compile SDK in:", *changed, sep="\\n")
+          PY
       - run: flutter analyze lib/main.dart --no-fatal-infos
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
