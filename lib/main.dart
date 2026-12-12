@@ -255,9 +255,29 @@ class _OrderDetailsState extends State<OrderDetails> {
   for(final file in picked.files){final bytes=file.bytes;if(bytes==null)continue;await db.insert('order_files',{'order_id':orderId,'name':file.name,'mime':file.extension,'size':file.size,'data':bytes,'added_at':DateTime.now().toIso8601String()});}
   await load();
  }
- Future<void> previewAttachment(Map<String,Object?> item)async{final name=(item['name'] as String).toLowerCase();final bytes=item['data'] as Uint8List;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)
-  final dir=await getTemporaryDirectory();final safe=(item['name'] as String).replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
-  final file=File(path.join(dir.path,'mz_${item['id']}_$safe'));await file.writeAsBytes(item['data'] as List<int>,flush:true);await OpenFilex.open(file.path);
+ Future<void> previewAttachment(Map<String,Object?> item)async{
+  final name=(item['name'] as String).toLowerCase();
+  final bytes=item['data'] as Uint8List;
+  if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(name)){
+   await showDialog(context:context,builder:(c)=>Dialog(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Padding(padding:const EdgeInsets.all(12),child:Text(item['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),
+    Flexible(child:InteractiveViewer(child:Image.memory(bytes,fit:BoxFit.contain))),
+    TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))
+   ])));
+   return;
+  }
+  if(name.endsWith('.txt')||name.endsWith('.csv')){
+   await showDialog(context:context,builder:(c)=>AlertDialog(title:Text(item['name'] as String),content:SingleChildScrollView(child:SelectableText(String.fromCharCodes(bytes))),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))]));
+   return;
+  }
+  await openAttachment(item);
+ }
+ Future<void> openAttachment(Map<String,Object?> item)async{
+  final dir=await getTemporaryDirectory();
+  final safe=(item['name'] as String).replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  final file=File(path.join(dir.path,'mz_'+item['id'].toString()+'_'+safe));
+  await file.writeAsBytes(item['data'] as List<int>,flush:true);
+  await OpenFilex.open(file.path);
  }
  Future<void> removeFile(int id)async{final db=await openMZDatabase();await db.delete('order_files',where:'id=?',whereArgs:[id]);await load();}
  Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
