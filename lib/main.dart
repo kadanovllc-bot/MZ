@@ -150,12 +150,58 @@ class _MZHomeState extends State<MZHome>{
    Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.8,max:1.2,divisions:8,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет кнопок и значков')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
   ]);
  }
- @override Widget build(BuildContext context){final pages=[ordersPage(),reportsPage(),financePage(),profilePage()];return Scaffold(appBar:AppBar(title:const Text('MZ'),actions:[if(tab==0)IconButton(onPressed:()=>editOrder(),icon:const Icon(Icons.add))]),body:pages[tab],floatingActionButton:tab==2?FloatingActionButton.extended(onPressed:addOperation,icon:const Icon(Icons.add),label:const Text('Операция')):null,bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
-  NavigationDestination(icon:Icon(Icons.receipt_long_outlined),selectedIcon:Icon(Icons.receipt_long),label:'Заказы'),
-  NavigationDestination(icon:Icon(Icons.assessment_outlined),selectedIcon:Icon(Icons.assessment),label:'Отчёты'),
-  NavigationDestination(icon:Icon(Icons.account_balance_wallet_outlined),selectedIcon:Icon(Icons.account_balance_wallet),label:'Финансы'),
-  NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'Профиль'),
- ]));}
+ Widget _navItem(int index,IconData icon,String label){
+  final selected=tab==index;
+  const teal=Color(0xff19c6b5);
+  return Expanded(child:InkWell(
+   borderRadius:BorderRadius.circular(28),
+   onTap:()=>setState(()=>tab=index),
+   child:AnimatedContainer(
+    duration:const Duration(milliseconds:220),
+    curve:Curves.easeOutCubic,
+    margin:const EdgeInsets.all(4),
+    padding:const EdgeInsets.symmetric(vertical:8,horizontal:2),
+    decoration:BoxDecoration(color:selected?teal.withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(24)),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     Icon(icon,color:selected?teal:Colors.white70,size:23),
+     const SizedBox(height:3),
+     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:10.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
+     const SizedBox(height:2),
+     Container(width:6,height:6,decoration:BoxDecoration(color:selected?teal:Colors.transparent,shape:BoxShape.circle)),
+    ]),
+   ),
+  ));
+ }
+ @override Widget build(BuildContext context){
+  final pages=[ordersPage(),reportsPage(),financePage(),profilePage()];
+  const teal=Color(0xff19c6b5);
+  return Scaffold(
+   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Профиль'][0+tab]),actions:[if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
+   body:pages[tab],
+   bottomNavigationBar:SafeArea(top:false,child:Padding(
+    padding:const EdgeInsets.fromLTRB(12,6,12,8),
+    child:Row(children:[
+     Expanded(child:Container(
+      height:76,
+      padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),
+      decoration:BoxDecoration(color:const Color(0xff171b27),borderRadius:BorderRadius.circular(40),border:Border.all(color:Colors.white.withOpacity(.07)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,7))]),
+      child:Row(children:[
+       _navItem(0,Icons.receipt_long_outlined,'Заказы'),
+       _navItem(1,Icons.assessment_outlined,'Отчёты'),
+       _navItem(2,Icons.account_balance_wallet_outlined,'Финансы'),
+       _navItem(3,Icons.person_outline,'Профиль'),
+      ]),
+     )),
+     const SizedBox(width:10),
+     Material(color:teal,shape:const CircleBorder(),elevation:5,child:InkWell(
+      customBorder:const CircleBorder(),
+      onTap:()=>editOrder(),
+      child:const SizedBox(width:66,height:66,child:Icon(Icons.add,color:Color(0xff062b2a),size:34)),
+     )),
+    ]),
+   )),
+  );
+ }
 }
 
 class OrderForm extends StatefulWidget{final Map<String,Object?>? order;const OrderForm({super.key,this.order});@override State<OrderForm> createState()=>_OrderFormState();}
