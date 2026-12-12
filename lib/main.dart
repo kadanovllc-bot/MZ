@@ -10,7 +10,7 @@ final moneyFormat = NumberFormat.currency(locale: 'ru_RU', symbol: '₽', decima
 Future<Database> openMZDatabase() async {
   return openDatabase(
     path.join(await getDatabasesPath(), 'mz.db'),
-    version: 3,
+    version: 4,
     onUpgrade: (db, oldVersion, newVersion) async {
       if (oldVersion < 2) {
         await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
@@ -19,9 +19,12 @@ Future<Database> openMZDatabase() async {
         await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");
         await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");
       }
+      if (oldVersion < 4) {
+        await db.execute("ALTER TABLE orders ADD COLUMN advances_paid REAL NOT NULL DEFAULT 0");
+      }
     },
     onCreate: (db, version) async {
-      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, measurement_price REAL NOT NULL DEFAULT 0, penalty REAL NOT NULL DEFAULT 0, note TEXT)');
+      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, measurement_price REAL NOT NULL DEFAULT 0, penalty REAL NOT NULL DEFAULT 0, advances_paid REAL NOT NULL DEFAULT 0, note TEXT)');
       await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, amount REAL, note TEXT)');
     },
   );
@@ -174,8 +177,8 @@ class _MZHomeState extends State<MZHome> {
         Text('Сводка', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 12),
         metric('Начислено по заказам', moneyFormat.format(earned), Icons.account_balance_wallet_outlined),
-        metric('Выплачено авансами', moneyFormat.format(paid), Icons.payments_outlined),
-        metric('Остаток к выплате', moneyFormat.format(earned - paid), Icons.savings_outlined),
+        metric('Выплачено авансами', moneyFormat.format(orders.fold<double>(0, (s, r) => s + ((r['advances_paid'] as num?)?.toDouble() ?? 0))), Icons.payments_outlined),
+        metric('Остаток к выплате', moneyFormat.format(orders.fold<double>(0, (s, r) => s + (((r['area'] as num?)?.toDouble() ?? 0) * ((r['rate'] as num?)?.toDouble() ?? 0) + ((r['measurement_price'] as num?)?.toDouble() ?? 0) - ((r['penalty'] as num?)?.toDouble() ?? 0) - ((r['advances_paid'] as num?)?.toDouble() ?? 0)))), Icons.savings_outlined),
         metric('Количество заказов', orders.length.toString(), Icons.receipt_long_outlined),
         const SizedBox(height: 12),
         Text('Последние заказы', style: Theme.of(context).textTheme.titleLarge),
@@ -218,11 +221,15 @@ class _MZHomeState extends State<MZHome> {
     return ListView(padding: const EdgeInsets.all(12), children: orders.map((row) {
       final area = (row['area'] as num?)?.toDouble() ?? 0;
       final rate = (row['rate'] as num?)?.toDouble() ?? 0;
+      final gross = area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0);
+      final paidForOrder = (row['advances_paid'] as num?)?.toDouble() ?? 0;
+      final balance = (gross - paidForOrder).clamp(0, double.infinity);
+      final isClosed = balance <= 0;
       return Card(child: ListTile(
         title: Text('${row['number'] ?? ''} · ${row['address'] ?? ''}'),
-        subtitle: Text('Заказчик: ${row['customer'] ?? '—'}\\nПринят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²'),
+        subtitle: Text('Заказчик: ${row['customer'] ?? '—'}\\nПринят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²\nАвансы: ${moneyFormat.format(paidForOrder)} · Остаток: ${moneyFormat.format(balance)}\nСтатус: ${isClosed ? 'Закрыт' : 'Не выплачен'}'),
         isThreeLine: true,
-        trailing: Text(moneyFormat.format(area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0))),
+        trailing: Text(moneyFormat.format(gross)),
         onTap: () async {
           final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => OrderForm(order: row)));
           if (saved == true) refresh();
@@ -315,6 +322,7 @@ class _OrderFormState extends State<OrderForm> {
   final note = TextEditingController();
   final measurementPrice = TextEditingController();
   final penalty = TextEditingController();
+  final advancesPaid = TextEditingController();
   DateTime accepted = DateTime.now();
   DateTime completed = DateTime.now();
 
@@ -328,6 +336,7 @@ class _OrderFormState extends State<OrderForm> {
       address.text = (row['address'] ?? '').toString();
       area.text = (row['area'] ?? '').toString();
       rate.text = (row['rate'] ?? '').toString();
+      advancesPaid.text = (row['advances_paid'] ?? 0).toString();
       note.text = (row['note'] ?? '').toString();
       measurementPrice.text = (row['measurement_price'] ?? 0).toString();
       penalty.text = (row['penalty'] ?? 0).toString();
@@ -352,7 +361,7 @@ class _OrderFormState extends State<OrderForm> {
 
   @override
   void dispose() {
-    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose(); measurementPrice.dispose(); penalty.dispose();
+    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose(); measurementPrice.dispose(); penalty.dispose(); advancesPaid.dispose();
     super.dispose();
   }
 
@@ -370,6 +379,7 @@ class _OrderFormState extends State<OrderForm> {
         TextField(controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Цена за 1 м², ₽')),
         TextField(controller: measurementPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Доход за замер, ₽ (если есть)')),
         TextField(controller: penalty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Штраф, ₽ (если есть)')),
+        TextField(controller: advancesPaid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Получено авансами по заказу, ₽')),
         TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'Комментарий')),
         const SizedBox(height: 20),
         FilledButton(
@@ -378,7 +388,8 @@ class _OrderFormState extends State<OrderForm> {
             final parsedRate = double.tryParse(rate.text.replaceAll(',', '.'));
             final parsedMeasurement = double.tryParse(measurementPrice.text.replaceAll(',', '.')) ?? 0;
             final parsedPenalty = double.tryParse(penalty.text.replaceAll(',', '.')) ?? 0;
-            if (number.text.trim().isEmpty || parsedArea == null || parsedRate == null || parsedMeasurement < 0 || parsedPenalty < 0) {
+            final parsedAdvances = double.tryParse(advancesPaid.text.replaceAll(',', '.')) ?? 0;
+            if (number.text.trim().isEmpty || parsedArea == null || parsedRate == null || parsedMeasurement < 0 || parsedPenalty < 0 || parsedAdvances < 0) {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите номер, площадь и ставку')));
               return;
             }
@@ -387,7 +398,7 @@ class _OrderFormState extends State<OrderForm> {
               'number': number.text.trim(), 'customer': customer.text.trim(), 'address': address.text.trim(),
               'accepted': dateFormat.format(accepted), 'completed': dateFormat.format(completed),
               'area': parsedArea, 'rate': parsedRate, 'measurement_price': parsedMeasurement,
-              'penalty': parsedPenalty, 'note': note.text.trim(),
+              'penalty': parsedPenalty, 'advances_paid': parsedAdvances, 'note': note.text.trim(),
             };
             if (widget.order == null) {
               await db.insert('orders', values);
