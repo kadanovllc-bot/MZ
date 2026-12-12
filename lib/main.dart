@@ -10,14 +10,18 @@ final moneyFormat = NumberFormat.currency(locale: 'ru_RU', symbol: '₽', decima
 Future<Database> openMZDatabase() async {
   return openDatabase(
     path.join(await getDatabasesPath(), 'mz.db'),
-    version: 2,
+    version: 3,
     onUpgrade: (db, oldVersion, newVersion) async {
       if (oldVersion < 2) {
         await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
       }
+      if (oldVersion < 3) {
+        await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");
+        await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");
+      }
     },
     onCreate: (db, version) async {
-      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, note TEXT)');
+      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, measurement_price REAL NOT NULL DEFAULT 0, penalty REAL NOT NULL DEFAULT 0, note TEXT)');
       await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, amount REAL, note TEXT)');
     },
   );
@@ -119,7 +123,7 @@ class _MZHomeState extends State<MZHome> {
   }
 
   double get earned => orders.fold<double>(0, (sum, row) =>
-      sum + ((row['area'] as num?)?.toDouble() ?? 0) * ((row['rate'] as num?)?.toDouble() ?? 0));
+      sum + (((row['area'] as num?)?.toDouble() ?? 0) * ((row['rate'] as num?)?.toDouble() ?? 0)) + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0));
   double get paid => advances.fold<double>(0, (sum, row) =>
       sum + ((row['amount'] as num?)?.toDouble() ?? 0));
 
@@ -193,7 +197,7 @@ class _MZHomeState extends State<MZHome> {
       final area = (row['area'] as num?)?.toDouble() ?? 0;
       final rate = (row['rate'] as num?)?.toDouble() ?? 0;
       final item = grouped.putIfAbsent(key, () => {'sum': 0, 'area': 0, 'count': 0});
-      item['sum'] = item['sum']! + area * rate;
+      item['sum'] = item['sum']! + area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0);
       item['area'] = item['area']! + area;
       item['count'] = item['count']! + 1;
     }
@@ -218,7 +222,11 @@ class _MZHomeState extends State<MZHome> {
         title: Text('${row['number'] ?? ''} · ${row['address'] ?? ''}'),
         subtitle: Text('Заказчик: ${row['customer'] ?? '—'}\\nПринят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²'),
         isThreeLine: true,
-        trailing: Text(moneyFormat.format(area * rate)),
+        trailing: Text(moneyFormat.format(area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0))),
+        onTap: () async {
+          final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => OrderForm(order: row)));
+          if (saved == true) refresh();
+        },
         onLongPress: () async {
           final db = await openMZDatabase();
           await db.delete('orders', where: 'id = ?', whereArgs: [row['id']]);
@@ -292,7 +300,8 @@ class _MZHomeState extends State<MZHome> {
 }
 
 class OrderForm extends StatefulWidget {
-  const OrderForm({super.key});
+  final Map<String, Object?>? order;
+  const OrderForm({super.key, this.order});
   @override
   State<OrderForm> createState() => _OrderFormState();
 }
@@ -304,8 +313,28 @@ class _OrderFormState extends State<OrderForm> {
   final area = TextEditingController();
   final rate = TextEditingController();
   final note = TextEditingController();
+  final measurementPrice = TextEditingController();
+  final penalty = TextEditingController();
   DateTime accepted = DateTime.now();
   DateTime completed = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    final row = widget.order;
+    if (row != null) {
+      number.text = (row['number'] ?? '').toString();
+      customer.text = (row['customer'] ?? '').toString();
+      address.text = (row['address'] ?? '').toString();
+      area.text = (row['area'] ?? '').toString();
+      rate.text = (row['rate'] ?? '').toString();
+      note.text = (row['note'] ?? '').toString();
+      measurementPrice.text = (row['measurement_price'] ?? 0).toString();
+      penalty.text = (row['penalty'] ?? 0).toString();
+      accepted = dateFormat.parse((row['accepted'] ?? dateFormat.format(DateTime.now())).toString());
+      completed = dateFormat.parse((row['completed'] ?? dateFormat.format(DateTime.now())).toString());
+    }
+  }
 
   Future<void> chooseDate(bool isAccepted) async {
     final initial = isAccepted ? accepted : completed;
@@ -323,14 +352,14 @@ class _OrderFormState extends State<OrderForm> {
 
   @override
   void dispose() {
-    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose();
+    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose(); measurementPrice.dispose(); penalty.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Новый заказ')),
+      appBar: AppBar(title: Text(widget.order == null ? 'Новый заказ' : 'Редактировать заказ')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: number, decoration: const InputDecoration(labelText: 'Номер заказа')),
         TextField(controller: customer, decoration: const InputDecoration(labelText: 'Заказчик')),
@@ -338,27 +367,37 @@ class _OrderFormState extends State<OrderForm> {
         ListTile(title: const Text('Дата принятия'), subtitle: Text(dateFormat.format(accepted)), onTap: () => chooseDate(true)),
         ListTile(title: const Text('Дата выполнения'), subtitle: Text(dateFormat.format(completed)), onTap: () => chooseDate(false)),
         TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Площадь, м²')),
-        TextField(controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Ставка за м², ₽')),
-        TextField(controller: note, decoration: const InputDecoration(labelText: 'Комментарий')),
+        TextField(controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Цена за 1 м², ₽')),
+        TextField(controller: measurementPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Доход за замер, ₽ (если есть)')),
+        TextField(controller: penalty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Штраф, ₽ (если есть)')),
+        TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'Комментарий')),
         const SizedBox(height: 20),
         FilledButton(
           onPressed: () async {
             final parsedArea = double.tryParse(area.text.replaceAll(',', '.'));
             final parsedRate = double.tryParse(rate.text.replaceAll(',', '.'));
-            if (number.text.trim().isEmpty || parsedArea == null || parsedRate == null) {
+            final parsedMeasurement = double.tryParse(measurementPrice.text.replaceAll(',', '.')) ?? 0;
+            final parsedPenalty = double.tryParse(penalty.text.replaceAll(',', '.')) ?? 0;
+            if (number.text.trim().isEmpty || parsedArea == null || parsedRate == null || parsedMeasurement < 0 || parsedPenalty < 0) {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите номер, площадь и ставку')));
               return;
             }
             final db = await openMZDatabase();
-            await db.insert('orders', {
+            final values = {
               'number': number.text.trim(), 'customer': customer.text.trim(), 'address': address.text.trim(),
               'accepted': dateFormat.format(accepted), 'completed': dateFormat.format(completed),
-              'area': parsedArea, 'rate': parsedRate, 'note': note.text.trim(),
-            });
+              'area': parsedArea, 'rate': parsedRate, 'measurement_price': parsedMeasurement,
+              'penalty': parsedPenalty, 'note': note.text.trim(),
+            };
+            if (widget.order == null) {
+              await db.insert('orders', values);
+            } else {
+              await db.update('orders', values, where: 'id = ?', whereArgs: [widget.order!['id']]);
+            }
             if (!mounted) return;
             Navigator.pop(context, true);
           },
-          child: const Text('Сохранить заказ'),
+          child: Text(widget.order == null ? 'Сохранить заказ' : 'Сохранить изменения'),
         ),
       ]),
     );
