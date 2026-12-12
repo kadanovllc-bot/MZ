@@ -24,21 +24,29 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
+
           root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          patterns = [
-              (re.compile(r'(compileSdkVersion\\s+)[0-9]+'), r'\\g<1>36'),
-              (re.compile(r'(compileSdk\\s*=\\s*)[0-9]+'), r'\\g<1>36'),
-          ]
+          files = list(root.glob("*/android/build.gradle")) + list(root.glob("*/android/build.gradle.kts"))
           changed = []
-          for file in root.glob('*/android/build.gradle*'):
+          inspected = []
+          for file in files:
               source = file.read_text()
-              updated = source
-              for pattern, replacement in patterns:
-                  updated = pattern.sub(replacement, updated)
+              updated = re.sub(
+                  r'(compileSdkVersion\s+|compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)',
+                  r'\g<1>36',
+                  source
+              )
+              inspected.append(str(file))
               if updated != source:
                   file.write_text(updated)
                   changed.append(str(file))
-          print("Patched plugin compile SDK in:", *changed, sep="\\n")
+
+          print(f"Inspected {len(inspected)} Android plugin Gradle files.")
+          print("Patched plugin compile SDK in:")
+          for file in changed:
+              print(file)
+          if not changed:
+              raise SystemExit("ERROR: No Android plugin Gradle files were patched; refusing to build.")
           PY
       - run: flutter analyze lib/main.dart --no-fatal-infos
       - run: flutter build apk --release
