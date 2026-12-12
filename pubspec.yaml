@@ -1,5 +1,5 @@
 name: mz
- description: MZ salary calculator
+description: MZ salary calculator
 publish_to: 'none'
 version: 1.0.0+1
 environment:
