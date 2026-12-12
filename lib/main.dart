@@ -4,6 +4,7 @@ import 'package:path/path.dart' as path;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
@@ -44,7 +45,7 @@ void main()=>runApp(const MZApp());
 class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
 class _MZAppState extends State<MZApp>{
  bool dark=true;int accent=0xff168df5;double scale=.6;
- @override void initState(){super.initState();load();}
+ @override void initState(){super.initState();currentOrder=Map<String,Object?>.from(widget.order);load();}
  Future<void> load()async{final p=await SharedPreferences.getInstance();if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
  Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
  @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
@@ -208,13 +209,16 @@ class _MZHomeState extends State<MZHome>{
 class OrderForm extends StatefulWidget{final Map<String,Object?>? order;const OrderForm({super.key,this.order});@override State<OrderForm> createState()=>_OrderFormState();}
 class _OrderFormState extends State<OrderForm>{
  final number=TextEditingController(),customer=TextEditingController(),address=TextEditingController(),area=TextEditingController(),rate=TextEditingController(),fixed=TextEditingController(),contract=TextEditingController(),percent=TextEditingController(),measurement=TextEditingController(),penalty=TextEditingController(),paid=TextEditingController(),note=TextEditingController();
+ Uint8List? cover;String coverName='';
  String calc='area';String status='work';DateTime accepted=DateTime.now(),completed=DateTime.now();
- @override void initState(){super.initState();final r=widget.order;if(r!=null){number.text='${r['number']??''}';customer.text='${r['customer']??''}';address.text='${r['address']??''}';area.text='${r['area']??''}';rate.text='${r['rate']??''}';fixed.text='${r['fixed_amount']??''}';contract.text='${r['contract_amount']??''}';percent.text='${r['percent_rate']??''}';calc=(r['calculation_type']??'area').toString();status=(r['status']??'work').toString();measurement.text='${r['measurement_price']??0}';penalty.text='${r['penalty']??0}';paid.text='${r['advances_paid']??0}';note.text='${r['note']??''}';accepted=dateFormat.parse((r['accepted']??dateFormat.format(DateTime.now())).toString());completed=dateFormat.parse((r['completed']??dateFormat.format(DateTime.now())).toString());}}
+ @override void initState(){super.initState();final r=widget.order;if(r!=null){cover=r['cover'] as Uint8List?;coverName=(r['cover_name']??'').toString();number.text='${r['number']??''}';customer.text='${r['customer']??''}';address.text='${r['address']??''}';area.text='${r['area']??''}';rate.text='${r['rate']??''}';fixed.text='${r['fixed_amount']??''}';contract.text='${r['contract_amount']??''}';percent.text='${r['percent_rate']??''}';calc=(r['calculation_type']??'area').toString();status=(r['status']??'work').toString();measurement.text='${r['measurement_price']??0}';penalty.text='${r['penalty']??0}';paid.text='${r['advances_paid']??0}';note.text='${r['note']??''}';accepted=dateFormat.parse((r['accepted']??dateFormat.format(DateTime.now())).toString());completed=dateFormat.parse((r['completed']??dateFormat.format(DateTime.now())).toString());}}
  @override void dispose(){for(final c in [number,customer,address,area,rate,fixed,contract,percent,measurement,penalty,paid,note]){c.dispose();}super.dispose();}
+ Future<void> pickCover()async{final p=await FilePicker.platform.pickFiles(type:FileType.image,withData:true);if(p!=null&&p.files.single.bytes!=null)setState((){cover=p.files.single.bytes;coverName=p.files.single.name;});}
  Future<void> pick(bool a)async{final d=await showDatePicker(context:context,initialDate:a?accepted:completed,firstDate:DateTime(2000),lastDate:DateTime(2100));if(d!=null)setState(()=>a?accepted=d:completed=d);}
  Widget field(TextEditingController c,String label)=>TextField(controller:c,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:label));
  double get work=>calc=='fixed'?parse(fixed.text):calc=='percent'?parse(contract.text)*parse(percent.text)/100:parse(area.text)*parse(rate.text);
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.order==null?'Новый заказ':'Редактировать заказ')),body:ListView(padding:const EdgeInsets.all(16),children:[
+  Card(child:ListTile(leading:cover==null?const CircleAvatar(child:Icon(Icons.image_outlined)):ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.memory(cover!,width:52,height:52,fit:BoxFit.cover)),title:const Text('Обложка заказа'),subtitle:Text(coverName.isEmpty?'Добавить изображение':coverName),trailing:IconButton(onPressed:pickCover,icon:const Icon(Icons.photo_camera_back_outlined)),onTap:pickCover)),
   TextField(controller:number,decoration:const InputDecoration(labelText:'Номер заказа')),TextField(controller:customer,decoration:const InputDecoration(labelText:'Заказчик')),TextField(controller:address,decoration:const InputDecoration(labelText:'Адрес объекта')),
   ListTile(title:const Text('Дата принятия'),subtitle:Text(dateFormat.format(accepted)),onTap:()=>pick(true)),ListTile(title:const Text('Дата выполнения'),subtitle:Text(dateFormat.format(completed)),onTap:()=>pick(false)),
   const SizedBox(height:8),const Text('Статус заказа'),SegmentedButton<String>(segments:const[ButtonSegment(value:'work',label:Text('В работе')),ButtonSegment(value:'done',label:Text('Выполнен'))],selected:{status},onSelectionChanged:(v)=>setState(()=>status=v.first)),const SizedBox(height:12),const Text('Способ расчёта'),SegmentedButton<String>(segments:const[ButtonSegment(value:'area',label:Text('По м²')),ButtonSegment(value:'fixed',label:Text('Фикс.')),ButtonSegment(value:'percent',label:Text('Процент'))],selected:{calc},onSelectionChanged:(v)=>setState(()=>calc=v.first)),
@@ -222,7 +226,7 @@ class _OrderFormState extends State<OrderForm>{
   Card(child:ListTile(title:const Text('Оплата за работу'),trailing:Text(moneyFormat.format(work)))),field(measurement,'Доход за замер, ₽'),field(penalty,'Штраф, ₽'),field(paid,'Получено авансами и оплатами, ₽'),field(note,'Комментарий'),
   const SizedBox(height:20),FilledButton(onPressed:()async{
    if(number.text.trim().isEmpty||(calc=='area'&&(parse(area.text)<=0||parse(rate.text)<0))||(calc=='fixed'&&parse(fixed.text)<0)||(calc=='percent'&&(parse(contract.text)<=0||parse(percent.text)<0||parse(percent.text)>100))||parse(paid.text)<0||parse(penalty.text)<0||parse(measurement.text)<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Проверьте номер заказа и суммы')));return;}
-   final db=await openMZDatabase();final values=<String,Object?>{'number':number.text.trim(),'customer':customer.text.trim(),'address':address.text.trim(),'accepted':dateFormat.format(accepted),'completed':dateFormat.format(completed),'calculation_type':calc,'area':parse(area.text),'rate':parse(rate.text),'fixed_amount':parse(fixed.text),'contract_amount':parse(contract.text),'percent_rate':parse(percent.text),'status':status,'measurement_price':parse(measurement.text),'penalty':parse(penalty.text),'advances_paid':parse(paid.text),'note':note.text.trim()};
+   final db=await openMZDatabase();final values=<String,Object?>{'number':number.text.trim(),'customer':customer.text.trim(),'address':address.text.trim(),'accepted':dateFormat.format(accepted),'completed':dateFormat.format(completed),'calculation_type':calc,'area':parse(area.text),'rate':parse(rate.text),'fixed_amount':parse(fixed.text),'contract_amount':parse(contract.text),'percent_rate':parse(percent.text),'status':status,'measurement_price':parse(measurement.text),'penalty':parse(penalty.text),'advances_paid':parse(paid.text),'note':note.text.trim(),'cover':cover,'cover_name':coverName};
    if(widget.order==null){await db.insert('orders',values);}else{await db.update('orders',values,where:'id=?',whereArgs:[widget.order!['id']]);}if(mounted)Navigator.pop(context,true);
   },child:Text(widget.order==null?'Сохранить заказ':'Сохранить изменения'))
  ]));
@@ -237,11 +241,13 @@ class _OrderDetailsState extends State<OrderDetails> {
  Widget _detailLine(String label,String value,{bool highlight=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(label,style:TextStyle(fontWeight:highlight?FontWeight.bold:FontWeight.normal))),Text(value,style:TextStyle(fontWeight:FontWeight.bold,color:highlight?const Color(0xff19c6b5):null))]));
 
  List<Map<String,Object?>> files=[],messages=[];
+ late Map<String,Object?> currentOrder;
  final message=TextEditingController();
  int get orderId=>widget.order['id'] as int;
  @override void initState(){super.initState();load();}
  @override void dispose(){message.dispose();super.dispose();}
- Future<void> load()async{final db=await openMZDatabase();final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');if(mounted)setState((){files=f;messages=m;});}
+ Future<void> load()async{final db=await openMZDatabase();final latest=await db.query('orders',where:'id=?',whereArgs:[orderId],limit:1);final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');if(mounted)setState((){if(latest.isNotEmpty)currentOrder=latest.first;files=f;messages=m;});}
+ Future<void> editAmount(String field,String title)async{final controller=TextEditingController(text:'${currentOrder[field]??0}');final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))]));final n=parse(controller.text);controller.dispose();if(ok!=true||n<0)return;final old=val(currentOrder[field]);final db=await openMZDatabase();await db.update('orders',{field:n},where:'id=?',whereArgs:[orderId]);if(field=='advances_paid'&&n!=old){await db.insert('financial_transactions',{'order_id':orderId,'type':n>old?'payment':'expense','date':dateFormat.format(DateTime.now()),'amount':(n-old).abs(),'note':'Корректировка суммы в карточке заказа'});}await load();}
  Future<void> addFiles()async{
   final picked=await FilePicker.platform.pickFiles(allowMultiple:true,withData:true,type:FileType.any);
   if(picked==null)return;
@@ -249,6 +255,44 @@ class _OrderDetailsState extends State<OrderDetails> {
   for(final file in picked.files){final bytes=file.bytes;if(bytes==null)continue;await db.insert('order_files',{'order_id':orderId,'name':file.name,'mime':file.extension,'size':file.size,'data':bytes,'added_at':DateTime.now().toIso8601String()});}
   await load();
  }
+ Future<void> previewAttachment(Map<String,Object?> item)async{final name=(item['name'] as String).toLowerCase();final bytes=item['data'] as Uint8List;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)
+  final dir=await getTemporaryDirectory();final safe=(item['name'] as String).replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  final file=File(path.join(dir.path,'mz_${item['id']}_$safe'));await file.writeAsBytes(item['data'] as List<int>,flush:true);await OpenFilex.open(file.path);
+ }
+ Future<void> removeFile(int id)async{final db=await openMZDatabase();await db.delete('order_files',where:'id=?',whereArgs:[id]);await load();}
+ Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
+ @override Widget build(BuildContext context)=>DefaultTabController(length:3,child:Scaffold(
+  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Сообщения')])),
+  body:TabBarView(children:[
+   ListView(padding:const EdgeInsets.all(16),children:[
+    Card(child:ListTile(title:Text(currentOrder['status']=='done'?'Выполнен':'В работе'),subtitle:Text('Заказчик: ${currentOrder['customer']??'Не указан'}'),trailing:const Icon(Icons.person_outline))),
+    Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('Расчёт и оплата',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
+     const SizedBox(height:12),
+     Row(children:[Expanded(child:_detailLine('Начислено',moneyFormat.format(accrued(currentOrder)))),IconButton(tooltip:'Изменить сумму',onPressed:()=>editAmount(currentOrder['calculation_type']=='fixed'?'fixed_amount':currentOrder['calculation_type']=='percent'?'contract_amount':'rate',currentOrder['calculation_type']=='fixed'?'Фиксированная оплата':currentOrder['calculation_type']=='percent'?'Сумма договора':'Цена за м²'),icon:const Icon(Icons.edit_outlined,size:18))]),
+     Row(children:[Expanded(child:_detailLine('Аванс',moneyFormat.format(val(currentOrder['advances_paid'])))),IconButton(tooltip:'Изменить аванс',onPressed:()=>editAmount('advances_paid','Авансы и оплаты'),icon:const Icon(Icons.edit_outlined,size:18))]),
+     const Divider(height:22),
+     _detailLine('Остаток к выплате',moneyFormat.format(debt(currentOrder)),highlight:true),
+    ]))),
+    Card(child:Column(children:[
+     ListTile(title:const Text('Информация о заказе'),subtitle:Text('${widget.order['address']??'Адрес не указан'}\nПринят: ${widget.order['accepted']??''} · Выполнение: ${widget.order['completed']??''}'),isThreeLine:true),
+     if((widget.order['note']??'').toString().isNotEmpty)ListTile(title:const Text('Комментарий'),subtitle:Text('${widget.order['note']}')),
+    ])),
+    Card(child:Column(children:[
+     ListTile(title:const Text('Файлы и сообщения'),trailing:Text('${files.length+messages.length}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.bold))),
+     if(files.isNotEmpty)SizedBox(height:94,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:files.take(5).map((f)=>Padding(padding:const EdgeInsets.only(right:8),child:InkWell(onTap:()=>previewAttachment(f),child:Container(width:82,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_fileIcon(f['name'] as String),size:30),Padding(padding:const EdgeInsets.all(5),child:Text(f['name'] as String,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:10)))]))))).toList())),
+     Builder(builder:(tabContext)=>Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(1),icon:const Icon(Icons.attach_file),label:const Text('Файлы'))),const SizedBox(width:8),Expanded(child:FilledButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(2),icon:const Icon(Icons.chat_bubble_outline),label:const Text('Открыть чат')))])))
+    ])),
+    const SizedBox(height:8),FilledButton.icon(onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)Navigator.pop(context,true);},icon:const Icon(Icons.edit),label:const Text('Изменить заказ')),
+   ]),
+   Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Документы и изображения')),FilledButton.icon(onPressed:addFiles,icon:const Icon(Icons.attach_file),label:const Text('Добавить'))])),Expanded(child:files.isEmpty?const Center(child:Text('Файлов пока нет')):ListView(children:files.map((f)=>Card(child:ListTile(leading:Icon(_fileIcon((f['name'] as String))),title:Text(f['name'] as String),subtitle:Text('${_sizeText(val(f['size']))} · ${DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(f['added_at'] as String))}'),onTap:()=>previewAttachment(f),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>removeFile(f['id'] as int))))).toList()))]),
+   Column(children:[Expanded(child:messages.isEmpty?const Center(child:Text('Сообщений пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)]))))).toList())),SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Написать сообщение',border:OutlineInputBorder()))),IconButton(onPressed:sendMessage,icon:const Icon(Icons.send))])))]),
+  ])
+ ));
+ IconData _fileIcon(String name){final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
+ String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
+}
+).hasMatch(name)){await showDialog(context:context,builder:(c)=>Dialog(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:const EdgeInsets.all(12),child:Text(item['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),Flexible(child:InteractiveViewer(child:Image.memory(bytes,fit:BoxFit.contain))),TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))])));return;}if(name.endsWith('.txt')||name.endsWith('.csv')){await showDialog(context:context,builder:(c)=>AlertDialog(title:Text(item['name'] as String),content:SingleChildScrollView(child:SelectableText(String.fromCharCodes(bytes))),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))]));return;}await openAttachment(item);}
  Future<void> openAttachment(Map<String,Object?> item)async{
   final dir=await getTemporaryDirectory();final safe=(item['name'] as String).replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
   final file=File(path.join(dir.path,'mz_${item['id']}_$safe'));await file.writeAsBytes(item['data'] as List<int>,flush:true);await OpenFilex.open(file.path);
@@ -259,7 +303,8 @@ class _OrderDetailsState extends State<OrderDetails> {
   appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Сообщения')])),
   body:TabBarView(children:[
    ListView(padding:const EdgeInsets.all(16),children:[
-    Card(child:ListTile(title:Text(widget.order['status']=='done'?'Выполнен':'В работе'),subtitle:Text('Заказчик: ${widget.order['customer']??'Не указан'}'),trailing:const Icon(Icons.person_outline))),
+    if(currentOrder['cover']!=null)ClipRRect(borderRadius:BorderRadius.circular(18),child:Image.memory(currentOrder['cover'] as Uint8List,height:170,width:double.infinity,fit:BoxFit.cover)),
+    Card(child:ListTile(title:Text(currentOrder['status']=='done'?'Выполнен':'В работе'),subtitle:Text('Заказчик: ${widget.order['customer']??'Не указан'}'),trailing:const Icon(Icons.person_outline))),
     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('Расчёт и оплата',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
      const SizedBox(height:12),
