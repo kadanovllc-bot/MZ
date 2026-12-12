@@ -5,412 +5,118 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 
 final dateFormat = DateFormat('dd.MM.yyyy');
-final moneyFormat = NumberFormat.currency(locale: 'ru_RU', symbol: '₽', decimalDigits: 2);
+final moneyFormat = NumberFormat.currency(locale:'ru_RU',symbol:'₽',decimalDigits:0);
+double val(Object? v)=>(v as num?)?.toDouble()??0;
+double parse(String s)=>double.tryParse(s.replaceAll(' ','').replaceAll(',','.'))??0;
 
-Future<Database> openMZDatabase() async {
-  return openDatabase(
-    path.join(await getDatabasesPath(), 'mz.db'),
-    version: 4,
-    onUpgrade: (db, oldVersion, newVersion) async {
-      if (oldVersion < 2) {
-        await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
-      }
-      if (oldVersion < 3) {
-        await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");
-        await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");
-      }
-      if (oldVersion < 4) {
-        await db.execute("ALTER TABLE orders ADD COLUMN advances_paid REAL NOT NULL DEFAULT 0");
-      }
-    },
-    onCreate: (db, version) async {
-      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, measurement_price REAL NOT NULL DEFAULT 0, penalty REAL NOT NULL DEFAULT 0, advances_paid REAL NOT NULL DEFAULT 0, note TEXT)');
-      await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, amount REAL, note TEXT)');
-    },
-  );
+Future<Database> openMZDatabase()=>openDatabase(path.join(await getDatabasesPath(),'mz.db'),version:6,
+ onUpgrade:(db,oldVersion,newVersion)async{
+  if(oldVersion<2)await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
+  if(oldVersion<3){await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");}
+  if(oldVersion<4)await db.execute("ALTER TABLE orders ADD COLUMN advances_paid REAL NOT NULL DEFAULT 0");
+  if(oldVersion<5){await db.execute("ALTER TABLE orders ADD COLUMN calculation_type TEXT NOT NULL DEFAULT 'area'");await db.execute("ALTER TABLE orders ADD COLUMN fixed_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN contract_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN percent_rate REAL NOT NULL DEFAULT 0");}
+  if(oldVersion<6)await db.execute('CREATE TABLE IF NOT EXISTS financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
+ },
+ onCreate:(db,v)async{
+  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0)");
+  await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT,amount REAL,note TEXT)');
+  await db.execute('CREATE TABLE financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
+ });
+double accrued(Map<String,Object?> r){
+ final t=(r['calculation_type']??'area').toString();
+ final work=t=='fixed'?val(r['fixed_amount']):t=='percent'?val(r['contract_amount'])*val(r['percent_rate'])/100:val(r['area'])*val(r['rate']);
+ return work+val(r['measurement_price'])-val(r['penalty']);
+}
+double debt(Map<String,Object?> r)=>(accrued(r)-val(r['advances_paid'])).clamp(0,double.infinity);
+
+void main()=>runApp(const MZApp());
+class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
+class _MZAppState extends State<MZApp>{
+ bool dark=true;int accent=0xff168df5;double scale=1;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??1;});}
+ Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
+ @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
+ theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent))),
+ darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff0c111b),cardColor:const Color(0xff182232)),
+ builder:(c,child){final m=MediaQuery.of(c);return MediaQuery(data:m.copyWith(textScaler:TextScaler.linear(scale)),child:child??const SizedBox());},
+ home:MZHome(dark:dark,accent:accent,scale:scale,onSettings:settings));
+}
+class MZHome extends StatefulWidget{
+ final bool dark;final int accent;final double scale;final Future<void> Function(bool,int,double) onSettings;
+ const MZHome({super.key,required this.dark,required this.accent,required this.scale,required this.onSettings});
+ @override State<MZHome> createState()=>_MZHomeState();
+}
+class _MZHomeState extends State<MZHome>{
+ int tab=0;List<Map<String,Object?>> orders=[],transactions=[];
+ @override void initState(){super.initState();refresh();}
+ Future<void> refresh()async{final db=await openMZDatabase();final o=await db.query('orders',orderBy:'id DESC');final t=await db.query('financial_transactions',orderBy:'id DESC');if(mounted)setState((){orders=o;transactions=t;});}
+ Future<void> editOrder([Map<String,Object?>? row])async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:row)));if(ok==true)refresh();}
+ void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
+ Future<void> addOperation()async{
+  if(orders.isEmpty){msg('Сначала добавьте заказ');return;}
+  int? selected=orders.first['id'] as int?;String type='payment';final amount=TextEditingController(),note=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('Новая операция'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   SegmentedButton<String>(segments:const[ButtonSegment(value:'payment',label:Text('Поступление')),ButtonSegment(value:'expense',label:Text('Выплата'))],selected:{type},onSelectionChanged:(v)=>setD(()=>type=v.first)),
+   if(type=='payment')DropdownButtonFormField<int>(value:selected,decoration:const InputDecoration(labelText:'Заказ'),items:orders.map((r)=>DropdownMenuItem(value:r['id'] as int,child:Text('№${r['number']} · ${r['customer']}'))).toList(),onChanged:(v)=>setD(()=>selected=v)),
+   TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Сумма, ₽')),
+   TextField(controller:note,decoration:const InputDecoration(labelText:'Комментарий')),
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))])));
+  final n=parse(amount.text);
+  if(ok==true&&n>0){final db=await openMZDatabase();if(type=='payment'&&selected!=null){final r=orders.firstWhere((e)=>e['id']==selected);await db.update('orders',{'advances_paid':val(r['advances_paid'])+n},where:'id=?',whereArgs:[selected]);}
+   await db.insert('financial_transactions',{'order_id':type=='payment'?selected:null,'type':type,'date':dateFormat.format(DateTime.now()),'amount':n,'note':note.text.trim()});await refresh();}
+  amount.dispose();note.dispose();
+ }
+ Widget cardMetric(String title,double amount,IconData icon,{Color color=const Color(0xff168df5)})=>Card(child:ListTile(leading:CircleAvatar(backgroundColor:color.withOpacity(.16),child:Icon(icon,color:color)),title:Text(title),subtitle:Text(moneyFormat.format(amount),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold))));
+ Widget ordersPage()=>orders.isEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.receipt_long_outlined,size:54),const SizedBox(height:12),const Text('Заказов пока нет'),FilledButton.icon(onPressed:()=>editOrder(),icon:const Icon(Icons.add),label:const Text('Добавить заказ'))])):ListView(padding:const EdgeInsets.all(12),children:[
+  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Заказы',style:Theme.of(context).textTheme.headlineMedium),IconButton(onPressed:()=>editOrder(),icon:const Icon(Icons.add_circle,color:Color(0xff168df5),size:32))]),
+  ...orders.map((r){final d=debt(r);return Card(child:ListTile(title:Text('№${r['number']} · ${r['customer']??'Без заказчика'}'),subtitle:Text('${r['accepted']??''} · Начислено: ${moneyFormat.format(accrued(r))}\nОстаток: ${moneyFormat.format(d)}'),isThreeLine:true,trailing:Text(d<=0?'Закрыт':'Не выплачен',style:TextStyle(color:d<=0?Colors.green:Colors.lightBlueAccent)),onTap:()=>editOrder(r)));})
+ ]);
+ Widget reportsPage(){final grouped=<String,double>{};for(final r in orders){final name=(r['customer']??'Без заказчика').toString();grouped[name]=(grouped[name]??0)+accrued(r);}if(grouped.isEmpty)return const Center(child:Text('Пока нет данных для отчёта'));return ListView(padding:const EdgeInsets.all(16),children:[Text('Отчёты',style:Theme.of(context).textTheme.headlineMedium),...grouped.entries.map((e)=>Card(child:ListTile(title:Text(e.key),trailing:Text(moneyFormat.format(e.value))))) ]);}
+ Widget financePage(){
+  final debtors=orders.where((r)=>debt(r)>0).toList();final incoming=transactions.where((r)=>r['type']=='payment').fold<double>(0,(s,r)=>s+val(r['amount']));final outgoing=transactions.where((r)=>r['type']=='expense').fold<double>(0,(s,r)=>s+val(r['amount']));
+  return DefaultTabController(length:3,child:Column(children:[const TabBar(tabs:[Tab(text:'Баланс'),Tab(text:'Долги'),Tab(text:'История')]),Expanded(child:TabBarView(children:[
+   ListView(padding:const EdgeInsets.all(14),children:[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Общий баланс'),Text(moneyFormat.format(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange),Card(child:ListTile(title:const Text('Задолженность заказчиков'),trailing:Text(moneyFormat.format(debtors.fold<double>(0,(s,r)=>s+debt(r))))))]),
+   ListView(padding:const EdgeInsets.all(12),children:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}'),subtitle:Text('Долг: ${moneyFormat.format(debt(r))}'),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()),
+   ListView(padding:const EdgeInsets.all(12),children:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){final inc=r['type']=='payment';final related=orders.where((o)=>o['id']==r['order_id']).toList();return Card(child:ListTile(leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}'),subtitle:Text('${r['date']} · ${r['note']??''}'),trailing:Text('${inc?'+':'−'}${moneyFormat.format(val(r['amount']))}',style:TextStyle(color:inc?Colors.green:Colors.orange))));}).toList())
+  ]))]));
+ }
+ Widget profilePage(){
+  final clients=<String,int>{};for(final r in orders){final c=(r['customer']??'').toString().trim();if(c.isNotEmpty)clients[c]=(clients[c]??0)+1;}
+  const colors=[0xff168df5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58];
+  return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
+   Card(child:ExpansionTile(leading:const Icon(Icons.people_alt_outlined),title:const Text('Клиенты'),subtitle:Text('${clients.length} заказчиков'),children:clients.isEmpty?[const ListTile(title:Text('Клиентов пока нет'))]:clients.entries.map((e)=>ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(e.key),subtitle:Text('${e.value} заказ(ов)'))).toList())),
+   Card(child:SwitchListTile(title:const Text('Тёмная тема'),value:widget.dark,onChanged:(v)=>widget.onSettings(v,widget.accent,widget.scale))),
+   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.8,max:1.2,divisions:8,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет кнопок и значков')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
+  ]);
+ }
+ @override Widget build(BuildContext context){final pages=[ordersPage(),reportsPage(),financePage(),profilePage()];return Scaffold(appBar:AppBar(title:const Text('MZ'),actions:[if(tab==0)IconButton(onPressed:()=>editOrder(),icon:const Icon(Icons.add))]),body:pages[tab],floatingActionButton:tab==2?FloatingActionButton.extended(onPressed:addOperation,icon:const Icon(Icons.add),label:const Text('Операция')):null,bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+  NavigationDestination(icon:Icon(Icons.receipt_long_outlined),selectedIcon:Icon(Icons.receipt_long),label:'Заказы'),
+  NavigationDestination(icon:Icon(Icons.assessment_outlined),selectedIcon:Icon(Icons.assessment),label:'Отчёты'),
+  NavigationDestination(icon:Icon(Icons.account_balance_wallet_outlined),selectedIcon:Icon(Icons.account_balance_wallet),label:'Финансы'),
+  NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'Профиль'),
+ ]));}
 }
 
-void main() => runApp(const MZApp());
-
-class MZApp extends StatefulWidget {
-  const MZApp({super.key});
-  @override
-  State<MZApp> createState() => _MZAppState();
-}
-
-class _MZAppState extends State<MZApp> {
-  bool dark = false;
-  int accent = 0xff287f79;
-  double uiScale = 1.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSettings();
-  }
-
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      dark = prefs.getBool('dark') ?? false;
-      accent = prefs.getInt('accent') ?? 0xff287f79;
-      uiScale = prefs.getDouble('uiScale') ?? 1.0;
-    });
-  }
-
-  Future<void> saveSettings(bool isDark, int color, double scale) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('dark', isDark);
-    await prefs.setInt('accent', color);
-    await prefs.setDouble('uiScale', scale);
-    if (!mounted) return;
-    setState(() {
-      dark = isDark;
-      accent = color;
-      uiScale = scale;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MZ',
-      debugShowCheckedModeBanner: false,
-      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Color(accent))),
-      darkTheme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Color(accent), brightness: Brightness.dark)),
-      builder: (context, child) {
-        final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(textScaler: TextScaler.linear(uiScale)),
-          child: IconTheme(data: IconThemeData(size: 24 * uiScale), child: child ?? const SizedBox.shrink()),
-        );
-      },
-      home: MZHome(dark: dark, accent: accent, uiScale: uiScale, onSettingsChanged: saveSettings),
-    );
-  }
-}
-
-class MZHome extends StatefulWidget {
-  final bool dark;
-  final int accent;
-  final double uiScale;
-  final Future<void> Function(bool, int, double) onSettingsChanged;
-  const MZHome({super.key, required this.dark, required this.accent, required this.uiScale, required this.onSettingsChanged});
-
-  @override
-  State<MZHome> createState() => _MZHomeState();
-}
-
-class _MZHomeState extends State<MZHome> {
-  int tab = 0;
-  List<Map<String, Object?>> orders = [];
-  List<Map<String, Object?>> advances = [];
-
-  @override
-  void initState() {
-    super.initState();
-    refresh();
-  }
-
-  Future<void> refresh() async {
-    final db = await openMZDatabase();
-    final orderRows = await db.query('orders', orderBy: 'id DESC');
-    final advanceRows = await db.query('advances', orderBy: 'id DESC');
-    if (!mounted) return;
-    setState(() {
-      orders = orderRows;
-      advances = advanceRows;
-    });
-  }
-
-  double get earned => orders.fold<double>(0, (sum, row) =>
-      sum + (((row['area'] as num?)?.toDouble() ?? 0) * ((row['rate'] as num?)?.toDouble() ?? 0)) + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0));
-  double get paid => advances.fold<double>(0, (sum, row) =>
-      sum + ((row['amount'] as num?)?.toDouble() ?? 0));
-
-  Future<void> addOrder() async {
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const OrderForm()));
-    if (saved == true) refresh();
-  }
-
-  Future<void> addAdvance() async {
-    final amountController = TextEditingController();
-    final noteController = TextEditingController();
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Новый аванс'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: amountController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Сумма, ₽')),
-          TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Комментарий')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Сохранить')),
-        ],
-      ),
-    );
-    final amount = double.tryParse(amountController.text.replaceAll(',', '.'));
-    if (accepted == true && amount != null && amount > 0) {
-      final db = await openMZDatabase();
-      await db.insert('advances', {'date': dateFormat.format(DateTime.now()), 'amount': amount, 'note': noteController.text});
-      refresh();
-    }
-    amountController.dispose();
-    noteController.dispose();
-  }
-
-  Widget metric(String title, String value, IconData icon) {
-    return Card(child: ListTile(
-      leading: Icon(icon, size: 30, color: Color(widget.accent)),
-      title: Text(title),
-      subtitle: Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-    ));
-  }
-
-  Widget dashboard() {
-    return RefreshIndicator(
-      onRefresh: refresh,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Сводка', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 12),
-        metric('Начислено по заказам', moneyFormat.format(earned), Icons.account_balance_wallet_outlined),
-        metric('Выплачено авансами', moneyFormat.format(orders.fold<double>(0, (s, r) => s + ((r['advances_paid'] as num?)?.toDouble() ?? 0))), Icons.payments_outlined),
-        metric('Остаток к выплате', moneyFormat.format(orders.fold<double>(0, (s, r) => s + (((r['area'] as num?)?.toDouble() ?? 0) * ((r['rate'] as num?)?.toDouble() ?? 0) + ((r['measurement_price'] as num?)?.toDouble() ?? 0) - ((r['penalty'] as num?)?.toDouble() ?? 0) - ((r['advances_paid'] as num?)?.toDouble() ?? 0)))), Icons.savings_outlined),
-        metric('Количество заказов', orders.length.toString(), Icons.receipt_long_outlined),
-        const SizedBox(height: 12),
-        Text('Последние заказы', style: Theme.of(context).textTheme.titleLarge),
-        ...orders.take(5).map((row) => ListTile(
-          title: Text('${row['number'] ?? ''} · ${row['address'] ?? ''}'),
-          subtitle: Text('${row['area'] ?? 0} м² × ${row['rate'] ?? 0} ₽'),
-        )),
-      ]),
-    );
-  }
-
-  Widget reportsPage() {
-    final grouped = <String, Map<String, double>>{};
-    for (final row in orders) {
-      final customer = (row['customer'] ?? '').toString().trim().isEmpty ? 'Без заказчика' : row['customer'].toString();
-      final date = (row['completed'] ?? row['accepted'] ?? '').toString();
-      final month = date.length >= 7 ? date.substring(3) : 'Без даты';
-      final key = '$month · $customer';
-      final area = (row['area'] as num?)?.toDouble() ?? 0;
-      final rate = (row['rate'] as num?)?.toDouble() ?? 0;
-      final item = grouped.putIfAbsent(key, () => {'sum': 0, 'area': 0, 'count': 0});
-      item['sum'] = item['sum']! + area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0);
-      item['area'] = item['area']! + area;
-      item['count'] = item['count']! + 1;
-    }
-    if (grouped.isEmpty) return const Center(child: Text('Пока нет данных для отчёта'));
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Text('Отчёты по заказчикам и месяцам', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 8),
-      ...grouped.entries.map((entry) => Card(child: ListTile(
-        title: Text(entry.key),
-        subtitle: Text('${entry.value['count']!.toInt()} заказ(ов) · ${entry.value['area']!.toStringAsFixed(2)} м²'),
-        trailing: Text(moneyFormat.format(entry.value['sum'])),
-      ))),
-    ]);
-  }
-
-  Widget ordersPage() {
-    if (orders.isEmpty) return const Center(child: Text('Заказов пока нет'));
-    return ListView(padding: const EdgeInsets.all(12), children: orders.map((row) {
-      final area = (row['area'] as num?)?.toDouble() ?? 0;
-      final rate = (row['rate'] as num?)?.toDouble() ?? 0;
-      final gross = area * rate + ((row['measurement_price'] as num?)?.toDouble() ?? 0) - ((row['penalty'] as num?)?.toDouble() ?? 0);
-      final paidForOrder = (row['advances_paid'] as num?)?.toDouble() ?? 0;
-      final balance = (gross - paidForOrder).clamp(0, double.infinity);
-      final isClosed = balance <= 0;
-      return Card(child: ListTile(
-        title: Text('${row['number'] ?? ''} · ${row['address'] ?? ''}'),
-        subtitle: Text('Заказчик: ${row['customer'] ?? '—'}\\nПринят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²\nАвансы: ${moneyFormat.format(paidForOrder)} · Остаток: ${moneyFormat.format(balance)}\nСтатус: ${isClosed ? 'Закрыт' : 'Не выплачен'}'),
-        isThreeLine: true,
-        trailing: Text(moneyFormat.format(gross)),
-        onTap: () async {
-          final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => OrderForm(order: row)));
-          if (saved == true) refresh();
-        },
-        onLongPress: () async {
-          final db = await openMZDatabase();
-          await db.delete('orders', where: 'id = ?', whereArgs: [row['id']]);
-          refresh();
-        },
-      ));
-    }).toList());
-  }
-
-  Widget advancesPage() {
-    if (advances.isEmpty) return const Center(child: Text('Авансов пока нет'));
-    return ListView(padding: const EdgeInsets.all(12), children: advances.map((row) => Card(child: ListTile(
-      title: Text(moneyFormat.format(row['amount'])),
-      subtitle: Text('${row['date'] ?? ''} · ${row['note'] ?? ''}'),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () async {
-          final db = await openMZDatabase();
-          await db.delete('advances', where: 'id = ?', whereArgs: [row['id']]);
-          refresh();
-        },
-      ),
-    ))).toList());
-  }
-
-  Widget settingsPage() {
-    const colors = [0xff287f79, 0xff3976c5, 0xff8a62b5, 0xffd07835, 0xffbd5364, 0xff4c8b58, 0xff596579];
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      SwitchListTile(title: const Text('Тёмная тема'), value: widget.dark,
-        onChanged: (value) => widget.onSettingsChanged(value, widget.accent, widget.uiScale)),
-      const ListTile(title: Text('Цвет кнопок и значков')),
-      const SizedBox(height: 18),
-      Text('Масштаб интерфейса: ${(widget.uiScale * 100).round()}%', style: Theme.of(context).textTheme.titleMedium),
-      Slider(
-        min: 0.8, max: 1.2, divisions: 8, value: widget.uiScale,
-        label: '${(widget.uiScale * 100).round()}%',
-        onChanged: (value) => widget.onSettingsChanged(widget.dark, widget.accent, value),
-      ),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: const [Text('80%'), Text('100%'), Text('120%')]),
-      const SizedBox(height: 8),
-      Wrap(spacing: 10, children: colors.map((value) => InkWell(
-        onTap: () => widget.onSettingsChanged(widget.dark, value, widget.uiScale),
-        child: CircleAvatar(backgroundColor: Color(value),
-          child: widget.accent == value ? const Icon(Icons.check, color: Colors.white) : null),
-      )).toList()),
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pages = [dashboard(), ordersPage(), advancesPage(), reportsPage(), settingsPage()];
-    return Scaffold(
-      appBar: AppBar(title: const Text('MZ — калькулятор зарплаты')),
-      body: pages[tab],
-      floatingActionButton: tab == 1 || tab == 2
-          ? FloatingActionButton(onPressed: tab == 1 ? addOrder : addAdvance, child: const Icon(Icons.add))
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (value) => setState(() => tab = value),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Заказы'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'Авансы'),
-          NavigationDestination(icon: Icon(Icons.assessment_outlined), label: 'Отчёты'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Настройки'),
-        ],
-      ),
-    );
-  }
-}
-
-class OrderForm extends StatefulWidget {
-  final Map<String, Object?>? order;
-  const OrderForm({super.key, this.order});
-  @override
-  State<OrderForm> createState() => _OrderFormState();
-}
-
-class _OrderFormState extends State<OrderForm> {
-  final number = TextEditingController();
-  final customer = TextEditingController();
-  final address = TextEditingController();
-  final area = TextEditingController();
-  final rate = TextEditingController();
-  final note = TextEditingController();
-  final measurementPrice = TextEditingController();
-  final penalty = TextEditingController();
-  final advancesPaid = TextEditingController();
-  DateTime accepted = DateTime.now();
-  DateTime completed = DateTime.now();
-
-  @override
-  void initState() {
-    super.initState();
-    final row = widget.order;
-    if (row != null) {
-      number.text = (row['number'] ?? '').toString();
-      customer.text = (row['customer'] ?? '').toString();
-      address.text = (row['address'] ?? '').toString();
-      area.text = (row['area'] ?? '').toString();
-      rate.text = (row['rate'] ?? '').toString();
-      advancesPaid.text = (row['advances_paid'] ?? 0).toString();
-      note.text = (row['note'] ?? '').toString();
-      measurementPrice.text = (row['measurement_price'] ?? 0).toString();
-      penalty.text = (row['penalty'] ?? 0).toString();
-      accepted = dateFormat.parse((row['accepted'] ?? dateFormat.format(DateTime.now())).toString());
-      completed = dateFormat.parse((row['completed'] ?? dateFormat.format(DateTime.now())).toString());
-    }
-  }
-
-  Future<void> chooseDate(bool isAccepted) async {
-    final initial = isAccepted ? accepted : completed;
-    final selected = await showDatePicker(context: context, initialDate: initial,
-      firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (selected == null || !mounted) return;
-    setState(() {
-      if (isAccepted) {
-        accepted = selected;
-      } else {
-        completed = selected;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose(); measurementPrice.dispose(); penalty.dispose(); advancesPaid.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.order == null ? 'Новый заказ' : 'Редактировать заказ')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: number, decoration: const InputDecoration(labelText: 'Номер заказа')),
-        TextField(controller: customer, decoration: const InputDecoration(labelText: 'Заказчик')),
-        TextField(controller: address, decoration: const InputDecoration(labelText: 'Адрес объекта')),
-        ListTile(title: const Text('Дата принятия'), subtitle: Text(dateFormat.format(accepted)), onTap: () => chooseDate(true)),
-        ListTile(title: const Text('Дата выполнения'), subtitle: Text(dateFormat.format(completed)), onTap: () => chooseDate(false)),
-        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Площадь, м²')),
-        TextField(controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Цена за 1 м², ₽')),
-        TextField(controller: measurementPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Доход за замер, ₽ (если есть)')),
-        TextField(controller: penalty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Штраф, ₽ (если есть)')),
-        TextField(controller: advancesPaid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Получено авансами по заказу, ₽')),
-        TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'Комментарий')),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: () async {
-            final parsedArea = double.tryParse(area.text.replaceAll(',', '.'));
-            final parsedRate = double.tryParse(rate.text.replaceAll(',', '.'));
-            final parsedMeasurement = double.tryParse(measurementPrice.text.replaceAll(',', '.')) ?? 0;
-            final parsedPenalty = double.tryParse(penalty.text.replaceAll(',', '.')) ?? 0;
-            final parsedAdvances = double.tryParse(advancesPaid.text.replaceAll(',', '.')) ?? 0;
-            if (number.text.trim().isEmpty || parsedArea == null || parsedRate == null || parsedMeasurement < 0 || parsedPenalty < 0 || parsedAdvances < 0) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите номер, площадь и ставку')));
-              return;
-            }
-            final db = await openMZDatabase();
-            final values = {
-              'number': number.text.trim(), 'customer': customer.text.trim(), 'address': address.text.trim(),
-              'accepted': dateFormat.format(accepted), 'completed': dateFormat.format(completed),
-              'area': parsedArea, 'rate': parsedRate, 'measurement_price': parsedMeasurement,
-              'penalty': parsedPenalty, 'advances_paid': parsedAdvances, 'note': note.text.trim(),
-            };
-            if (widget.order == null) {
-              await db.insert('orders', values);
-            } else {
-              await db.update('orders', values, where: 'id = ?', whereArgs: [widget.order!['id']]);
-            }
-            if (!mounted) return;
-            Navigator.pop(context, true);
-          },
-          child: Text(widget.order == null ? 'Сохранить заказ' : 'Сохранить изменения'),
-        ),
-      ]),
-    );
-  }
+class OrderForm extends StatefulWidget{final Map<String,Object?>? order;const OrderForm({super.key,this.order});@override State<OrderForm> createState()=>_OrderFormState();}
+class _OrderFormState extends State<OrderForm>{
+ final number=TextEditingController(),customer=TextEditingController(),address=TextEditingController(),area=TextEditingController(),rate=TextEditingController(),fixed=TextEditingController(),contract=TextEditingController(),percent=TextEditingController(),measurement=TextEditingController(),penalty=TextEditingController(),paid=TextEditingController(),note=TextEditingController();
+ String calc='area';DateTime accepted=DateTime.now(),completed=DateTime.now();
+ @override void initState(){super.initState();final r=widget.order;if(r!=null){number.text='${r['number']??''}';customer.text='${r['customer']??''}';address.text='${r['address']??''}';area.text='${r['area']??''}';rate.text='${r['rate']??''}';fixed.text='${r['fixed_amount']??''}';contract.text='${r['contract_amount']??''}';percent.text='${r['percent_rate']??''}';calc=(r['calculation_type']??'area').toString();measurement.text='${r['measurement_price']??0}';penalty.text='${r['penalty']??0}';paid.text='${r['advances_paid']??0}';note.text='${r['note']??''}';accepted=dateFormat.parse((r['accepted']??dateFormat.format(DateTime.now())).toString());completed=dateFormat.parse((r['completed']??dateFormat.format(DateTime.now())).toString());}}
+ @override void dispose(){for(final c in [number,customer,address,area,rate,fixed,contract,percent,measurement,penalty,paid,note]){c.dispose();}super.dispose();}
+ Future<void> pick(bool a)async{final d=await showDatePicker(context:context,initialDate:a?accepted:completed,firstDate:DateTime(2000),lastDate:DateTime(2100));if(d!=null)setState(()=>a?accepted=d:completed=d);}
+ Widget field(TextEditingController c,String label)=>TextField(controller:c,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:label));
+ double get work=>calc=='fixed'?parse(fixed.text):calc=='percent'?parse(contract.text)*parse(percent.text)/100:parse(area.text)*parse(rate.text);
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.order==null?'Новый заказ':'Редактировать заказ')),body:ListView(padding:const EdgeInsets.all(16),children:[
+  TextField(controller:number,decoration:const InputDecoration(labelText:'Номер заказа')),TextField(controller:customer,decoration:const InputDecoration(labelText:'Заказчик')),TextField(controller:address,decoration:const InputDecoration(labelText:'Адрес объекта')),
+  ListTile(title:const Text('Дата принятия'),subtitle:Text(dateFormat.format(accepted)),onTap:()=>pick(true)),ListTile(title:const Text('Дата выполнения'),subtitle:Text(dateFormat.format(completed)),onTap:()=>pick(false)),
+  const SizedBox(height:8),const Text('Способ расчёта'),SegmentedButton<String>(segments:const[ButtonSegment(value:'area',label:Text('По м²')),ButtonSegment(value:'fixed',label:Text('Фикс.')),ButtonSegment(value:'percent',label:Text('Процент'))],selected:{calc},onSelectionChanged:(v)=>setState(()=>calc=v.first)),
+  if(calc=='area')... [field(area,'Площадь, м²'),field(rate,'Цена за м², ₽')],if(calc=='fixed')field(fixed,'Фиксированная оплата, ₽'),if(calc=='percent')... [field(contract,'Полная сумма заказа клиента, ₽'),field(percent,'Ваш процент, %')],
+  Card(child:ListTile(title:const Text('Оплата за работу'),trailing:Text(moneyFormat.format(work)))),field(measurement,'Доход за замер, ₽'),field(penalty,'Штраф, ₽'),field(paid,'Получено авансами и оплатами, ₽'),field(note,'Комментарий'),
+  const SizedBox(height:20),FilledButton(onPressed:()async{
+   if(number.text.trim().isEmpty||(calc=='area'&&(parse(area.text)<=0||parse(rate.text)<0))||(calc=='fixed'&&parse(fixed.text)<0)||(calc=='percent'&&(parse(contract.text)<=0||parse(percent.text)<0||parse(percent.text)>100))||parse(paid.text)<0||parse(penalty.text)<0||parse(measurement.text)<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Проверьте номер заказа и суммы')));return;}
+   final db=await openMZDatabase();final values=<String,Object?>{'number':number.text.trim(),'customer':customer.text.trim(),'address':address.text.trim(),'accepted':dateFormat.format(accepted),'completed':dateFormat.format(completed),'calculation_type':calc,'area':parse(area.text),'rate':parse(rate.text),'fixed_amount':parse(fixed.text),'contract_amount':parse(contract.text),'percent_rate':parse(percent.text),'measurement_price':parse(measurement.text),'penalty':parse(penalty.text),'advances_paid':parse(paid.text),'note':note.text.trim()};
+   if(widget.order==null){await db.insert('orders',values);}else{await db.update('orders',values,where:'id=?',whereArgs:[widget.order!['id']]);}if(mounted)Navigator.pop(context,true);
+  },child:Text(widget.order==null?'Сохранить заказ':'Сохранить изменения'))
+ ]));
 }
