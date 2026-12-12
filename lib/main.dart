@@ -10,9 +10,14 @@ final moneyFormat = NumberFormat.currency(locale: 'ru_RU', symbol: '₽', decima
 Future<Database> openMZDatabase() async {
   return openDatabase(
     path.join(await getDatabasesPath(), 'mz.db'),
-    version: 1,
+    version: 2,
+    onUpgrade: (db, oldVersion, newVersion) async {
+      if (oldVersion < 2) {
+        await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
+      }
+    },
     onCreate: (db, version) async {
-      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, note TEXT)');
+      await db.execute('CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, customer TEXT NOT NULL DEFAULT '', address TEXT, accepted TEXT, completed TEXT, area REAL, rate REAL, note TEXT)');
       await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, amount REAL, note TEXT)');
     },
   );
@@ -178,6 +183,32 @@ class _MZHomeState extends State<MZHome> {
     );
   }
 
+  Widget reportsPage() {
+    final grouped = <String, Map<String, double>>{};
+    for (final row in orders) {
+      final customer = (row['customer'] ?? '').toString().trim().isEmpty ? 'Без заказчика' : row['customer'].toString();
+      final date = (row['completed'] ?? row['accepted'] ?? '').toString();
+      final month = date.length >= 7 ? date.substring(3) : 'Без даты';
+      final key = '$month · $customer';
+      final area = (row['area'] as num?)?.toDouble() ?? 0;
+      final rate = (row['rate'] as num?)?.toDouble() ?? 0;
+      final item = grouped.putIfAbsent(key, () => {'sum': 0, 'area': 0, 'count': 0});
+      item['sum'] = item['sum']! + area * rate;
+      item['area'] = item['area']! + area;
+      item['count'] = item['count']! + 1;
+    }
+    if (grouped.isEmpty) return const Center(child: Text('Пока нет данных для отчёта'));
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Text('Отчёты по заказчикам и месяцам', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      ...grouped.entries.map((entry) => Card(child: ListTile(
+        title: Text(entry.key),
+        subtitle: Text('${entry.value['count']!.toInt()} заказ(ов) · ${entry.value['area']!.toStringAsFixed(2)} м²'),
+        trailing: Text(moneyFormat.format(entry.value['sum'])),
+      ))),
+    ]);
+  }
+
   Widget ordersPage() {
     if (orders.isEmpty) return const Center(child: Text('Заказов пока нет'));
     return ListView(padding: const EdgeInsets.all(12), children: orders.map((row) {
@@ -185,7 +216,7 @@ class _MZHomeState extends State<MZHome> {
       final rate = (row['rate'] as num?)?.toDouble() ?? 0;
       return Card(child: ListTile(
         title: Text('${row['number'] ?? ''} · ${row['address'] ?? ''}'),
-        subtitle: Text('Принят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²'),
+        subtitle: Text('Заказчик: ${row['customer'] ?? '—'}\\nПринят: ${row['accepted'] ?? '—'}\nВыполнен: ${row['completed'] ?? '—'}\nПлощадь: $area м²'),
         isThreeLine: true,
         trailing: Text(moneyFormat.format(area * rate)),
         onLongPress: () async {
@@ -238,7 +269,7 @@ class _MZHomeState extends State<MZHome> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [dashboard(), ordersPage(), advancesPage(), settingsPage()];
+    final pages = [dashboard(), ordersPage(), advancesPage(), reportsPage(), settingsPage()];
     return Scaffold(
       appBar: AppBar(title: const Text('MZ — калькулятор зарплаты')),
       body: pages[tab],
@@ -252,6 +283,7 @@ class _MZHomeState extends State<MZHome> {
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Заказы'),
           NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'Авансы'),
+          NavigationDestination(icon: Icon(Icons.assessment_outlined), label: 'Отчёты'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Настройки'),
         ],
       ),
@@ -267,6 +299,7 @@ class OrderForm extends StatefulWidget {
 
 class _OrderFormState extends State<OrderForm> {
   final number = TextEditingController();
+  final customer = TextEditingController();
   final address = TextEditingController();
   final area = TextEditingController();
   final rate = TextEditingController();
@@ -290,7 +323,7 @@ class _OrderFormState extends State<OrderForm> {
 
   @override
   void dispose() {
-    number.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose();
+    number.dispose(); customer.dispose(); address.dispose(); area.dispose(); rate.dispose(); note.dispose();
     super.dispose();
   }
 
@@ -300,6 +333,7 @@ class _OrderFormState extends State<OrderForm> {
       appBar: AppBar(title: const Text('Новый заказ')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: number, decoration: const InputDecoration(labelText: 'Номер заказа')),
+        TextField(controller: customer, decoration: const InputDecoration(labelText: 'Заказчик')),
         TextField(controller: address, decoration: const InputDecoration(labelText: 'Адрес объекта')),
         ListTile(title: const Text('Дата принятия'), subtitle: Text(dateFormat.format(accepted)), onTap: () => chooseDate(true)),
         ListTile(title: const Text('Дата выполнения'), subtitle: Text(dateFormat.format(completed)), onTap: () => chooseDate(false)),
@@ -317,7 +351,7 @@ class _OrderFormState extends State<OrderForm> {
             }
             final db = await openMZDatabase();
             await db.insert('orders', {
-              'number': number.text.trim(), 'address': address.text.trim(),
+              'number': number.text.trim(), 'customer': customer.text.trim(), 'address': address.text.trim(),
               'accepted': dateFormat.format(accepted), 'completed': dateFormat.format(completed),
               'area': parsedArea, 'rate': parsedRate, 'note': note.text.trim(),
             });
