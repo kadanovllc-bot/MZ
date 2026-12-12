@@ -286,6 +286,7 @@ class _OrderDetailsState extends State<OrderDetails> {
   appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Сообщения')])),
   body:TabBarView(children:[
    ListView(padding:const EdgeInsets.all(16),children:[
+    if(currentOrder['cover']!=null)ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.memory(currentOrder['cover'] as Uint8List,height:170,width:double.infinity,fit:BoxFit.cover)),
     Card(child:ListTile(title:Text(currentOrder['status']=='done'?'Выполнен':'В работе'),subtitle:Text('Заказчик: ${currentOrder['customer']??'Не указан'}'),trailing:const Icon(Icons.person_outline))),
     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('Расчёт и оплата',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
@@ -299,8 +300,8 @@ class _OrderDetailsState extends State<OrderDetails> {
      _detailLine('Остаток к выплате',moneyFormat.format(debt(currentOrder)),highlight:true),
     ]))),
     Card(child:Column(children:[
-     ListTile(title:const Text('Информация о заказе'),subtitle:Text('${widget.order['address']??'Адрес не указан'}\nПринят: ${widget.order['accepted']??''} · Выполнение: ${widget.order['completed']??''}'),isThreeLine:true),
-     if((widget.order['note']??'').toString().isNotEmpty)ListTile(title:const Text('Комментарий'),subtitle:Text('${widget.order['note']}')),
+     ListTile(title:const Text('Информация о заказе'),subtitle:Text('${currentOrder['address']??'Адрес не указан'}\nПринят: ${currentOrder['accepted']??''} · Выполнение: ${currentOrder['completed']??''}'),isThreeLine:true),
+     if((currentOrder['note']??'').toString().isNotEmpty)ListTile(title:const Text('Комментарий'),subtitle:Text('${currentOrder['note']}')),
     ])),
     Card(child:Column(children:[
      ListTile(title:const Text('Файлы и сообщения'),trailing:Text('${files.length+messages.length}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.bold))),
