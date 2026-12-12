@@ -15,7 +15,7 @@ double parse(String s)=>double.tryParse(s.replaceAll(' ','').replaceAll(',','.')
 
 Future<Database> openMZDatabase() async {
  final dbPath=path.join(await getDatabasesPath(),'mz.db');
- return openDatabase(dbPath,version:7,
+ return openDatabase(dbPath,version:8,
  onUpgrade:(db,oldVersion,newVersion)async{
   if(oldVersion<2)await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
   if(oldVersion<3){await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");}
@@ -23,9 +23,10 @@ Future<Database> openMZDatabase() async {
   if(oldVersion<5){await db.execute("ALTER TABLE orders ADD COLUMN calculation_type TEXT NOT NULL DEFAULT 'area'");await db.execute("ALTER TABLE orders ADD COLUMN fixed_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN contract_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN percent_rate REAL NOT NULL DEFAULT 0");}
   if(oldVersion<6)await db.execute('CREATE TABLE IF NOT EXISTS financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
   if(oldVersion<7){await db.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'work'");await db.execute('CREATE TABLE IF NOT EXISTS order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');await db.execute('CREATE TABLE IF NOT EXISTS order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');}
+   if(oldVersion<8){await db.execute('ALTER TABLE orders ADD COLUMN cover BLOB');await db.execute("ALTER TABLE orders ADD COLUMN cover_name TEXT NOT NULL DEFAULT ''");}
  },
  onCreate:(db,v)async{
-  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'work')");
+  await db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT,number TEXT,customer TEXT NOT NULL DEFAULT '',address TEXT,accepted TEXT,completed TEXT,area REAL,rate REAL,measurement_price REAL NOT NULL DEFAULT 0,penalty REAL NOT NULL DEFAULT 0,advances_paid REAL NOT NULL DEFAULT 0,note TEXT,calculation_type TEXT NOT NULL DEFAULT 'area',fixed_amount REAL NOT NULL DEFAULT 0,contract_amount REAL NOT NULL DEFAULT 0,percent_rate REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'work',cover BLOB,cover_name TEXT NOT NULL DEFAULT '')");
   await db.execute('CREATE TABLE advances(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT,amount REAL,note TEXT)');
   await db.execute('CREATE TABLE financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
   await db.execute('CREATE TABLE order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');
@@ -42,14 +43,14 @@ double debt(Map<String,Object?> r)=>(accrued(r)-val(r['advances_paid'])).clamp(0
 void main()=>runApp(const MZApp());
 class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
 class _MZAppState extends State<MZApp>{
- bool dark=true;int accent=0xff168df5;double scale=1;
+ bool dark=true;int accent=0xff168df5;double scale=.6;
  @override void initState(){super.initState();load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??1;});}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();if(mounted)setState((){dark=p.getBool('dark')??true;accent=p.getInt('accent')??0xff168df5;scale=p.getDouble('uiScale')??.6;});}
  Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);await p.setDouble('uiScale',s);if(mounted)setState((){dark=d;accent=c;scale=s;});}
  @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
  theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent))),
  darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff0c111b),cardColor:const Color(0xff182232)),
- builder:(c,child){final m=MediaQuery.of(c);return MediaQuery(data:m.copyWith(textScaler:TextScaler.linear(scale)),child:child??const SizedBox());},
+ builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.4);final size=Size(m.size.width/s,m.size.height/s);return Transform.scale(scale:s,alignment:Alignment.topLeft,child:SizedBox(width:size.width,height:size.height,child:MediaQuery(data:m.copyWith(size:size,textScaler:TextScaler.noScaling,padding:EdgeInsets.fromLTRB(m.padding.left/s,m.padding.top/s,m.padding.right/s,m.padding.bottom/s)),child:child??const SizedBox())));},
  home:MZHome(dark:dark,accent:accent,scale:scale,onSettings:settings));
 }
 class MZHome extends StatefulWidget{
@@ -141,13 +142,12 @@ class _MZHomeState extends State<MZHome>{
    ListView(padding:const EdgeInsets.all(12),children:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){final inc=r['type']=='payment';final related=orders.where((o)=>o['id']==r['order_id']).toList();return Card(child:ListTile(leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}'),subtitle:Text('${r['date']} · ${r['note']??''}'),trailing:Text('${inc?'+':'−'}${moneyFormat.format(val(r['amount']))}',style:TextStyle(color:inc?Colors.green:Colors.orange))));}).toList())
   ]))]));
  }
- Widget profilePage(){
-  final clients=<String,int>{};for(final r in orders){final c=(r['customer']??'').toString().trim();if(c.isNotEmpty)clients[c]=(clients[c]??0)+1;}
-  const colors=[0xff168df5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58];
+ Widget clientsPage(){final clients=<String,int>{};for(final r in orders){final name=(r['customer']??'').toString().trim();if(name.isNotEmpty)clients[name]=(clients[name]??0)+1;}return ListView(padding:const EdgeInsets.all(14),children:[Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium),const SizedBox(height:8),if(clients.isEmpty)const ListTile(title:Text('Клиентов пока нет')), ...clients.entries.map((e)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(e.key),subtitle:Text('${e.value} заказ(ов)'))))]);}
+  Widget profilePage(){
+    const colors=[0xff168df5,0xff287f79,0xff8a62b5,0xffd07835,0xffbd5364,0xff4c8b58];
   return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
-   Card(child:ExpansionTile(leading:const Icon(Icons.people_alt_outlined),title:const Text('Клиенты'),subtitle:Text('${clients.length} заказчиков'),children:clients.isEmpty?[const ListTile(title:Text('Клиентов пока нет'))]:clients.entries.map((e)=>ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(e.key),subtitle:Text('${e.value} заказ(ов)'))).toList())),
    Card(child:SwitchListTile(title:const Text('Тёмная тема'),value:widget.dark,onChanged:(v)=>widget.onSettings(v,widget.accent,widget.scale))),
-   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.8,max:1.2,divisions:8,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет кнопок и значков')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
+   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale*100).round()}%')),Slider(min:.6,max:1.4,divisions:16,value:widget.scale,onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет кнопок и значков')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))]))
   ]);
  }
  Widget _navItem(int index,IconData icon,String label){
@@ -160,12 +160,12 @@ class _MZHomeState extends State<MZHome>{
     duration:const Duration(milliseconds:220),
     curve:Curves.easeOutCubic,
     margin:const EdgeInsets.all(4),
-    padding:const EdgeInsets.symmetric(vertical:8,horizontal:2),
+    padding:const EdgeInsets.symmetric(vertical:3,horizontal:1),
     decoration:BoxDecoration(color:selected?teal.withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(24)),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
-     Icon(icon,color:selected?teal:Colors.white70,size:23),
+     Icon(icon,color:selected?teal:Colors.white70,size:17),
      const SizedBox(height:3),
-     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:10.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
+     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:8,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?teal:Colors.white70)),
      const SizedBox(height:2),
      Container(width:6,height:6,decoration:BoxDecoration(color:selected?teal:Colors.transparent,shape:BoxShape.circle)),
     ]),
@@ -173,30 +173,31 @@ class _MZHomeState extends State<MZHome>{
   ));
  }
  @override Widget build(BuildContext context){
-  final pages=[ordersPage(),reportsPage(),financePage(),profilePage()];
+  final pages=[ordersPage(),reportsPage(),financePage(),clientsPage(),profilePage()];
   const teal=Color(0xff19c6b5);
   return Scaffold(
-   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Профиль'][0+tab]),actions:[if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
+   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
    bottomNavigationBar:SafeArea(top:false,child:Padding(
     padding:const EdgeInsets.fromLTRB(12,6,12,8),
     child:Row(children:[
      Expanded(child:Container(
-      height:76,
+      height:46,
       padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),
       decoration:BoxDecoration(color:const Color(0xff171b27),borderRadius:BorderRadius.circular(40),border:Border.all(color:Colors.white.withOpacity(.07)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,7))]),
       child:Row(children:[
        _navItem(0,Icons.receipt_long_outlined,'Заказы'),
        _navItem(1,Icons.assessment_outlined,'Отчёты'),
        _navItem(2,Icons.account_balance_wallet_outlined,'Финансы'),
-       _navItem(3,Icons.person_outline,'Профиль'),
+       _navItem(3,Icons.people_alt_outlined,'Клиенты'),
+        _navItem(4,Icons.person_outline,'Профиль'),
       ]),
      )),
-     const SizedBox(width:10),
+     const SizedBox(width:6),
      Material(color:teal,shape:const CircleBorder(),elevation:5,child:InkWell(
       customBorder:const CircleBorder(),
       onTap:()=>editOrder(),
-      child:const SizedBox(width:66,height:66,child:Icon(Icons.add,color:Color(0xff062b2a),size:34)),
+      child:const SizedBox(width:48,height:48,child:Icon(Icons.add,color:Color(0xff062b2a),size:25)),
      )),
     ]),
    )),
