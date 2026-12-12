@@ -121,7 +121,7 @@ class _MZHomeState extends State<MZHome>{
        final r=visible[index];final done=r['status']=='done';final color=done?const Color(0xff31c48d):const Color(0xff329cf5);
        return Card(child:ListTile(
         contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
-        leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Icon(Icons.home_work_outlined,color:Theme.of(context).colorScheme.primary)),
+        leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?Icon(Icons.home_work_outlined,color:Theme.of(context).colorScheme.primary):null),
         title:Text('№${r['number']??''}'),subtitle:Text('${r['customer']??'Без заказчика'}\\n${r['accepted']??''}'),isThreeLine:true,
         trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
          Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text(done?'Выполнен':'В работе',style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w600))),
