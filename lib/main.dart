@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:office_viewer/office_viewer.dart';
 
 final dateFormat = DateFormat('dd.MM.yyyy');
 final moneyFormat = NumberFormat.currency(locale:'ru_RU',symbol:'₽',decimalDigits:0);
@@ -250,55 +251,118 @@ class _MZHomeState extends State<MZHome>{
 
 class OrderTemplateSettings extends StatefulWidget {
  const OrderTemplateSettings({super.key});
- @override State<OrderTemplateSettings> createState()=>_OrderTemplateSettingsState();
+ @override
+ State<OrderTemplateSettings> createState()=>_OrderTemplateSettingsState();
 }
 class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
  List<Map<String,Object?>> fields=[];
  @override void initState(){super.initState();load();}
- Future<void> load()async{final db=await openMZDatabase();final rows=await db.query('order_template_fields',orderBy:'sort_order,id');if(mounted)setState(()=>fields=rows);}
+ Future<void> load()async{
+  final db=await openMZDatabase();
+  final rows=await db.query('order_template_fields',orderBy:'sort_order,id');
+  if(mounted)setState(()=>fields=rows);
+ }
  Future<void> edit([Map<String,Object?>? row])async{
   final label=TextEditingController(text:'${row?['label']??''}');
   String type=(row?['type']??'text').toString();
-  final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(
-   title:Text(row==null?'Новое поле':'Изменить поле'),
-   content:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextField(controller:label,autofocus:true,decoration:const InputDecoration(labelText:'Название поля')),
-    const SizedBox(height:12),
-    DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Тип данных'),items:const[
-     DropdownMenuItem(value:'text',child:Text('Текст')),
-     DropdownMenuItem(value:'number',child:Text('Число')),
-     DropdownMenuItem(value:'date',child:Text('Дата')),
-    ],onChanged:(v)=>setD(()=>type=v??'text')),
-   ]),
-   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))],
-  )));
-  if(ok==true&&label.text.trim().isNotEmpty){final db=await openMZDatabase();final data=<String,Object?>{'label':label.text.trim(),'type':type};if(row==null){data['visible']=1;data['sort_order']=fields.length;await db.insert('order_template_fields',data);}else{await db.update('order_template_fields',data,where:'id=?',whereArgs:[row['id']]);}await load();}
+  final ok=await showDialog<bool>(
+   context:context,
+   builder:(dialogContext)=>StatefulBuilder(
+    builder:(dialogContext,setDialogState)=>AlertDialog(
+     title:Text(row==null?'Новое поле':'Изменить поле'),
+     content:SizedBox(
+      width:double.maxFinite,
+      child:Column(
+       mainAxisSize:MainAxisSize.min,
+       children:[
+        TextField(controller:label,autofocus:true,decoration:const InputDecoration(labelText:'Название поля')),
+        const SizedBox(height:12),
+        DropdownButtonFormField<String>(
+         initialValue:type,
+         decoration:const InputDecoration(labelText:'Тип данных'),
+         items:const[
+          DropdownMenuItem(value:'text',child:Text('Текст')),
+          DropdownMenuItem(value:'number',child:Text('Число')),
+          DropdownMenuItem(value:'date',child:Text('Дата')),
+         ],
+         onChanged:(v)=>setDialogState(()=>type=v??'text'),
+        ),
+       ],
+      ),
+     ),
+     actions:[
+      TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Отмена')),
+      FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Сохранить')),
+     ],
+    ),
+   ),
+  );
+  if(ok==true&&label.text.trim().isNotEmpty){
+   final db=await openMZDatabase();
+   final data=<String,Object?>{'label':label.text.trim(),'type':type};
+   if(row==null){
+    data['visible']=1;data['sort_order']=fields.length;
+    await db.insert('order_template_fields',data);
+   }else{
+    await db.update('order_template_fields',data,where:'id=?',whereArgs:[row['id']]);
+   }
+   await load();
+  }
   label.dispose();
  }
- Future<void> toggle(Map<String,Object?> row,bool visible)async{final db=await openMZDatabase();await db.update('order_template_fields',{'visible':visible?1:0},where:'id=?',whereArgs:[row['id']]);await load();}
- Future<void> move(int index,int direction)async{final next=index+direction;if(next<0||next>=fields.length)return;final db=await openMZDatabase();final a=fields[index],b=fields[next];await db.update('order_template_fields',{'sort_order':next},where:'id=?',whereArgs:[a['id']]);await db.update('order_template_fields',{'sort_order':index},where:'id=?',whereArgs:[b['id']]);await load();}
- Future<void> remove(Map<String,Object?> row)async{final db=await openMZDatabase();await db.delete('order_template_fields',where:'id=?',whereArgs:[row['id']]);await load();}
+ Future<void> toggle(Map<String,Object?> row,bool visible)async{
+  final db=await openMZDatabase();
+  await db.update('order_template_fields',{'visible':visible?1:0},where:'id=?',whereArgs:[row['id']]);
+  await load();
+ }
+ Future<void> move(int index,int direction)async{
+  final next=index+direction;if(next<0||next>=fields.length)return;
+  final db=await openMZDatabase();final current=fields[index],other=fields[next];
+  await db.update('order_template_fields',{'sort_order':next},where:'id=?',whereArgs:[current['id']]);
+  await db.update('order_template_fields',{'sort_order':index},where:'id=?',whereArgs:[other['id']]);
+  await load();
+ }
+ Future<void> remove(Map<String,Object?> row)async{
+  final db=await openMZDatabase();
+  await db.delete('order_template_fields',where:'id=?',whereArgs:[row['id']]);
+  await load();
+ }
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Шаблон заказа')),
-  body:ListView(padding:const EdgeInsets.all(14),children:[
-   const Text('Дополнительные поля',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
-   const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Создавайте собственные поля для заказов. Они будут сохраняться отдельно в каждой карточке заказа. Можно менять название, тип, видимость и порядок.')),
-   ...fields.asMap().entries.map((entry){final i=entry.key,f=entry.value;final visible=(f['visible'] as int? ??1)==1;final type=(f['type']??'text').toString();return Card(child:ListTile(
-    leading:const Icon(Icons.drag_handle),
-    title:Text((f['label']??'').toString()),
-    subtitle:Text(type=='number'?'Число':type=='date'?'Дата':'Текст'),
-    trailing:Wrap(mainAxisSize:MainAxisSize.min,spacing:0,children:[
-     IconButton(tooltip:'Выше',onPressed:i==0?null:()=>move(i,-1),icon:const Icon(Icons.arrow_upward,size:18)),
-     IconButton(tooltip:'Ниже',onPressed:i==fields.length-1?null:()=>move(i,1),icon:const Icon(Icons.arrow_downward,size:18)),
-     Switch(value:visible,onChanged:(v)=>toggle(f,v)),
-     IconButton(tooltip:'Изменить',onPressed:()=>edit(f),icon:const Icon(Icons.edit_outlined)),
-     IconButton(tooltip:'Удалить',onPressed:()=>remove(f),icon:const Icon(Icons.delete_outline)),
-    ]),
-   ));}),
-   const SizedBox(height:12),
-   FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Добавить поле')),
-  ]),
- }
+  body:ListView(
+   padding:const EdgeInsets.all(14),
+   children:[
+    const Text('Дополнительные поля',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+    const Padding(
+     padding:EdgeInsets.symmetric(vertical:8),
+     child:Text('Создавайте собственные поля для заказов. Они сохраняются отдельно в каждой карточке. Можно менять название, тип, видимость и порядок.'),
+    ),
+    ...fields.asMap().entries.map((entry){
+     final index=entry.key;final row=entry.value;
+     final visible=(row['visible'] as int? ?? 1)==1;
+     final type=(row['type']??'text').toString();
+     return Card(child:ListTile(
+      leading:const Icon(Icons.drag_handle),
+      title:Text((row['label']??'').toString()),
+      subtitle:Text(type=='number'?'Число':type=='date'?'Дата':'Текст'),
+      trailing:Wrap(
+       spacing:0,
+       children:[
+        IconButton(tooltip:'Выше',onPressed:index==0?null:()=>move(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),
+        IconButton(tooltip:'Ниже',onPressed:index==fields.length-1?null:()=>move(index,1),icon:const Icon(Icons.arrow_downward,size:18)),
+        Switch(value:visible,onChanged:(value)=>toggle(row,value)),
+        IconButton(tooltip:'Изменить',onPressed:()=>edit(row),icon:const Icon(Icons.edit_outlined)),
+        IconButton(tooltip:'Удалить',onPressed:()=>remove(row),icon:const Icon(Icons.delete_outline)),
+       ],
+      ),
+     ));
+    }),
+    const SizedBox(height:12),
+    FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Добавить поле')),
+   ],
+  ),
+ );
+}
 
 class OrderForm extends StatefulWidget{final Map<String,Object?>? order;const OrderForm({super.key,this.order});@override State<OrderForm> createState()=>_OrderFormState();}
 class _OrderFormState extends State<OrderForm>{
@@ -369,7 +433,13 @@ class _OrderDetailsState extends State<OrderDetails> {
    await showDialog(context:context,builder:(c)=>AlertDialog(title:Text(item['name'] as String),content:SingleChildScrollView(child:SelectableText(String.fromCharCodes(bytes))),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Закрыть'))]));
    return;
   }
-  await openAttachment(item);
+  if(mounted){
+   await Navigator.push(context,MaterialPageRoute(builder:(_)=>MZDocumentPreviewPage(
+    fileName:item['name'] as String,
+    bytes:bytes,
+    fileId:item['id'] as int,
+   )));
+  }
  }
  Future<void> openAttachment(Map<String,Object?> item)async{
   final dir=await getTemporaryDirectory();
@@ -441,26 +511,41 @@ class MZSearchDelegate extends SearchDelegate<void>{
  @override Widget buildResults(BuildContext context)=>_results();
  @override Widget buildSuggestions(BuildContext context)=>_results();
  Widget _results(){final q=query.trim().toLowerCase();if(q.isEmpty)return const Center(child:Text('Введите номер заказа, клиента, сумму или слово из комментария'));final matchingOrders=orders.where((r)=>['number','customer','address','note','accepted','completed','status','area','rate','fixed_amount','contract_amount','advances_paid'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))||moneyFormat.format(accrued(r)).toLowerCase().contains(q)||moneyFormat.format(debt(r)).toLowerCase().contains(q)).toList();final matchingClients=clients.where((r)=>['name','phone','address','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingTransactions=transactions.where((r)=>['type','date','amount','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingFiles=files.where((r)=>(r['name']??'').toString().toLowerCase().contains(q)).toList();final matchingMessages=messages.where((r)=>(r['text']??'').toString().toLowerCase().contains(q)).toList();return ListView(children:[if(matchingOrders.isNotEmpty)const ListTile(title:Text('Заказы')), ...matchingOrders.map((r)=>ListTile(leading:const Icon(Icons.receipt_long),title:Text('Заказ №${r['number']}'),subtitle:Text('${r['customer']} · ${r['accepted']??''}'),onTap:()=>onOrder(r))),if(matchingClients.isNotEmpty)const ListTile(title:Text('Клиенты')), ...matchingClients.map((r)=>ListTile(leading:const Icon(Icons.person_outline),title:Text(r['name'] as String),subtitle:Text(r['phone'] as String),onTap:()=>onClient(r))),if(matchingTransactions.isNotEmpty)const ListTile(title:Text('Финансы')), ...matchingTransactions.map((r)=>ListTile(leading:const Icon(Icons.account_balance_wallet_outlined),title:Text('${r['type']=='payment'?'Поступление':'Выплата'} · ${moneyFormat.format(val(r['amount']))}'),subtitle:Text('${r['date']} · ${r['note']??''}'))),if(matchingFiles.isNotEmpty)const ListTile(title:Text('Файлы')), ...matchingFiles.map((r)=>ListTile(leading:const Icon(Icons.attach_file),title:Text(r['name'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingMessages.isNotEmpty)const ListTile(title:Text('Сообщения')), ...matchingMessages.map((r)=>ListTile(leading:const Icon(Icons.chat_bubble_outline),title:Text((r['text'] as String).length>80?'${(r['text'] as String).substring(0,80)}…':r['text'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingOrders.isEmpty&&matchingClients.isEmpty&&matchingTransactions.isEmpty&&matchingFiles.isEmpty&&matchingMessages.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Ничего не найдено')))]);}
-},caseSensitive:false).hasMatch(name);
- Widget _fileThumbnail(Map<String,Object?> item,{double size=54}){
-  final name=(item['name']??'').toString();
-  final data=item['data'];
-  if(_isImageFile(name)&&data is Uint8List){
-   return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:size,height:size,child:Image.memory(data,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image_outlined)))));
-  }
-  return Container(width:size,height:size,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(10)),child:Icon(_fileIcon(name),size:size*.48,color:Theme.of(context).colorScheme.primary));
- }
- IconData _fileIcon(String name){final n=name.toLowerCase();if(n.endsWith('.pdf'))return Icons.picture_as_pdf;if(RegExp(r'\.(jpg|jpeg|png|gif|webp)$').hasMatch(n))return Icons.image;if(RegExp(r'\.(xls|xlsx|csv)$').hasMatch(n))return Icons.table_chart;if(RegExp(r'\.(doc|docx|txt)$').hasMatch(n))return Icons.description;return Icons.insert_drive_file;}
- String _sizeText(double bytes)=>bytes<1024?'${bytes.round()} Б':bytes<1048576?'${(bytes/1024).toStringAsFixed(1)} КБ':'${(bytes/1048576).toStringAsFixed(1)} МБ';
-}
 
-class MZSearchDelegate extends SearchDelegate<void>{
- final List<Map<String,Object?>> orders,clients,transactions,files,messages;final Future<void> Function(Map<String,Object?>) onOrder;final Future<void> Function(Map<String,Object?>) onClient;
- MZSearchDelegate({required this.orders,required this.clients,required this.transactions,required this.files,required this.messages,required this.onOrder,required this.onClient});
- @override String get searchFieldLabel=>'Поиск по всем разделам';
- @override List<Widget>? buildActions(BuildContext context)=>[IconButton(onPressed:()=>query='',icon:const Icon(Icons.clear))];
- @override Widget? buildLeading(BuildContext context)=>IconButton(onPressed:()=>close(context,null),icon:const Icon(Icons.arrow_back));
- @override Widget buildResults(BuildContext context)=>_results();
- @override Widget buildSuggestions(BuildContext context)=>_results();
- Widget _results(){final q=query.trim().toLowerCase();if(q.isEmpty)return const Center(child:Text('Введите номер заказа, клиента, сумму или слово из комментария'));final matchingOrders=orders.where((r)=>['number','customer','address','note','accepted','completed','status','area','rate','fixed_amount','contract_amount','advances_paid'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))||moneyFormat.format(accrued(r)).toLowerCase().contains(q)||moneyFormat.format(debt(r)).toLowerCase().contains(q)).toList();final matchingClients=clients.where((r)=>['name','phone','address','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingTransactions=transactions.where((r)=>['type','date','amount','note'].any((k)=>(r[k]??'').toString().toLowerCase().contains(q))).toList();final matchingFiles=files.where((r)=>(r['name']??'').toString().toLowerCase().contains(q)).toList();final matchingMessages=messages.where((r)=>(r['text']??'').toString().toLowerCase().contains(q)).toList();return ListView(children:[if(matchingOrders.isNotEmpty)const ListTile(title:Text('Заказы')), ...matchingOrders.map((r)=>ListTile(leading:const Icon(Icons.receipt_long),title:Text('Заказ №${r['number']}'),subtitle:Text('${r['customer']} · ${r['accepted']??''}'),onTap:()=>onOrder(r))),if(matchingClients.isNotEmpty)const ListTile(title:Text('Клиенты')), ...matchingClients.map((r)=>ListTile(leading:const Icon(Icons.person_outline),title:Text(r['name'] as String),subtitle:Text(r['phone'] as String),onTap:()=>onClient(r))),if(matchingTransactions.isNotEmpty)const ListTile(title:Text('Финансы')), ...matchingTransactions.map((r)=>ListTile(leading:const Icon(Icons.account_balance_wallet_outlined),title:Text('${r['type']=='payment'?'Поступление':'Выплата'} · ${moneyFormat.format(val(r['amount']))}'),subtitle:Text('${r['date']} · ${r['note']??''}'))),if(matchingFiles.isNotEmpty)const ListTile(title:Text('Файлы')), ...matchingFiles.map((r)=>ListTile(leading:const Icon(Icons.attach_file),title:Text(r['name'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingMessages.isNotEmpty)const ListTile(title:Text('Сообщения')), ...matchingMessages.map((r)=>ListTile(leading:const Icon(Icons.chat_bubble_outline),title:Text((r['text'] as String).length>80?'${(r['text'] as String).substring(0,80)}…':r['text'] as String),subtitle:Text('Заказ №${r['order_id']}'),onTap:(){final match=orders.where((o)=>o['id']==r['order_id']).toList();if(match.isNotEmpty)onOrder(match.first);})) ,if(matchingOrders.isEmpty&&matchingClients.isEmpty&&matchingTransactions.isEmpty&&matchingFiles.isEmpty&&matchingMessages.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Ничего не найдено')))]);}
+class MZDocumentPreviewPage extends StatefulWidget {
+ final String fileName;
+ final Uint8List bytes;
+ final int fileId;
+ const MZDocumentPreviewPage({super.key,required this.fileName,required this.bytes,required this.fileId});
+ @override State<MZDocumentPreviewPage> createState()=>_MZDocumentPreviewPageState();
+}
+class _MZDocumentPreviewPageState extends State<MZDocumentPreviewPage> {
+ late final OfficeDocumentController controller;
+ @override void initState(){
+  super.initState();
+  controller=OfficeDocumentController(
+   viewOptions:const OfficeViewOptions(
+    pagesScrollMode:OfficeScrollMode.continuousVertical,
+    maxZoom:ZoomLevel.percent(500),
+   ),
+  );
+  controller.load(DocumentSource.bytes(widget.bytes,fileName:widget.fileName));
+ }
+ @override void dispose(){controller.dispose();super.dispose();}
+ Future<void> openExternally()async{
+  final dir=await getTemporaryDirectory();
+  final safe=widget.fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  final file=File(path.join(dir.path,'mz_${widget.fileId}_$safe'));
+  await file.writeAsBytes(widget.bytes,flush:true);
+  await OpenFilex.open(file.path);
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(
+   title:Text(widget.fileName,maxLines:1,overflow:TextOverflow.ellipsis),
+   actions:[
+    IconButton(tooltip:'Открыть в другом приложении',onPressed:openExternally,icon:const Icon(Icons.open_in_new)),
+   ],
+  ),
+  body:OfficeDocumentView(controller:controller),
+ );
 }
