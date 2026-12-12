@@ -31,6 +31,7 @@ Future<Database> openMZDatabase() async {
   await db.execute('CREATE TABLE order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');
   await db.execute('CREATE TABLE order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');
  });
+}
 double accrued(Map<String,Object?> r){
  final t=(r['calculation_type']??'area').toString();
  final work=t=='fixed'?val(r['fixed_amount']):t=='percent'?val(r['contract_amount'])*val(r['percent_rate'])/100:val(r['area'])*val(r['rate']);
