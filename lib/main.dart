@@ -29,6 +29,7 @@ class MZApp extends StatefulWidget {
 class _MZAppState extends State<MZApp> {
   bool dark = false;
   int accent = 0xff287f79;
+  double uiScale = 1.0;
 
   @override
   void initState() {
@@ -42,17 +43,20 @@ class _MZAppState extends State<MZApp> {
     setState(() {
       dark = prefs.getBool('dark') ?? false;
       accent = prefs.getInt('accent') ?? 0xff287f79;
+      uiScale = prefs.getDouble('uiScale') ?? 1.0;
     });
   }
 
-  Future<void> saveSettings(bool isDark, int color) async {
+  Future<void> saveSettings(bool isDark, int color, double scale) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('dark', isDark);
     await prefs.setInt('accent', color);
+    await prefs.setDouble('uiScale', scale);
     if (!mounted) return;
     setState(() {
       dark = isDark;
       accent = color;
+      uiScale = scale;
     });
   }
 
@@ -64,7 +68,14 @@ class _MZAppState extends State<MZApp> {
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Color(accent))),
       darkTheme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: Color(accent), brightness: Brightness.dark)),
-      home: MZHome(dark: dark, accent: accent, onSettingsChanged: saveSettings),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(textScaler: TextScaler.linear(uiScale)),
+          child: IconTheme(data: IconThemeData(size: 24 * uiScale), child: child ?? const SizedBox.shrink()),
+        );
+      },
+      home: MZHome(dark: dark, accent: accent, uiScale: uiScale, onSettingsChanged: saveSettings),
     );
   }
 }
@@ -72,8 +83,9 @@ class _MZAppState extends State<MZApp> {
 class MZHome extends StatefulWidget {
   final bool dark;
   final int accent;
-  final Future<void> Function(bool, int) onSettingsChanged;
-  const MZHome({super.key, required this.dark, required this.accent, required this.onSettingsChanged});
+  final double uiScale;
+  final Future<void> Function(bool, int, double) onSettingsChanged;
+  const MZHome({super.key, required this.dark, required this.accent, required this.uiScale, required this.onSettingsChanged});
 
   @override
   State<MZHome> createState() => _MZHomeState();
@@ -205,10 +217,19 @@ class _MZHomeState extends State<MZHome> {
     const colors = [0xff287f79, 0xff3976c5, 0xff8a62b5, 0xffd07835, 0xffbd5364, 0xff4c8b58, 0xff596579];
     return ListView(padding: const EdgeInsets.all(16), children: [
       SwitchListTile(title: const Text('Тёмная тема'), value: widget.dark,
-        onChanged: (value) => widget.onSettingsChanged(value, widget.accent)),
+        onChanged: (value) => widget.onSettingsChanged(value, widget.accent, widget.uiScale)),
       const ListTile(title: Text('Цвет кнопок и значков')),
+      const SizedBox(height: 18),
+      Text('Масштаб интерфейса: ${(widget.uiScale * 100).round()}%', style: Theme.of(context).textTheme.titleMedium),
+      Slider(
+        min: 0.8, max: 1.2, divisions: 8, value: widget.uiScale,
+        label: '${(widget.uiScale * 100).round()}%',
+        onChanged: (value) => widget.onSettingsChanged(widget.dark, widget.accent, value),
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: const [Text('80%'), Text('100%'), Text('120%')]),
+      const SizedBox(height: 8),
       Wrap(spacing: 10, children: colors.map((value) => InkWell(
-        onTap: () => widget.onSettingsChanged(widget.dark, value),
+        onTap: () => widget.onSettingsChanged(widget.dark, value, widget.uiScale),
         child: CircleAvatar(backgroundColor: Color(value),
           child: widget.accent == value ? const Icon(Icons.check, color: Colors.white) : null),
       )).toList()),
