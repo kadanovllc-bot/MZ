@@ -456,7 +456,6 @@ class _MZHomeState extends State<MZHome>{
 }
   Widget profilePage(){
   final prefsFuture=SharedPreferences.getInstance();
-  final active=mzThemes.firstWhere((t)=>t.id==widget.themeId,orElse:()=>mzThemes.first);
   const accentChoices=[0xffd936a8,0xff892c80,0xff7d2475,0xff651f62];
   return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
    Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),
