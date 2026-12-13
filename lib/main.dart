@@ -213,8 +213,7 @@ class _MZHomeState extends State<MZHome>{
   return Expanded(child:InkWell(
    borderRadius:BorderRadius.circular(28),
    onTap:()=>setState(()=>tab=index),
-   child:Tooltip(message:label,child:
-   child:AnimatedContainer(
+   child:Tooltip(message:label,child:AnimatedContainer(
     duration:const Duration(milliseconds:220),
     curve:Curves.easeOutCubic,
     margin:EdgeInsets.symmetric(horizontal:2*widget.scale.clamp(.6,1.0).toDouble(),vertical:1*widget.scale.clamp(.6,1.0).toDouble()),
