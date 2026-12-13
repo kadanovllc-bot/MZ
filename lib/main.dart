@@ -223,7 +223,7 @@ class _MZHomeState extends State<MZHome>{
      Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15*widget.scale.clamp(.6,1.0).toDouble()),
      if(selected)...[
       const SizedBox(height:2),
-      Flexible(child:Text(label,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:7.5*widget.scale.clamp(.6,1.0).toDouble(),fontWeight:FontWeight.w700,color:accent))),
+      Text(label,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:7.5*widget.scale.clamp(.6,1.0).toDouble(),fontWeight:FontWeight.w700,color:accent)),
       const SizedBox(height:2),
       Container(width:4,height:4,decoration:BoxDecoration(color:accent,shape:BoxShape.circle)),
      ],
