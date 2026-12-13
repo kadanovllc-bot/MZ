@@ -77,13 +77,13 @@ class _MZAppState extends State<MZApp>{
   final savedTheme=p.getString('mz_theme_id')??'minimal';
   final selected=mzThemes.firstWhere((t)=>t.id==savedTheme,orElse:()=>mzThemes.first);
   final savedAccent=p.getInt('accent')??selected.accent;
-  if(mounted)setState(()=>{themeId=selected.id,accent=savedAccent,scale=(p.getDouble('uiScale')??.8).clamp(.6,1.0).toDouble()});
+  if(mounted)setState(() { themeId=selected.id; accent=savedAccent; scale=(p.getDouble('uiScale')??.8).clamp(.6,1.0).toDouble(); });
  }
  Future<void> settings(String id,int c,double s)async{
   final p=await SharedPreferences.getInstance();final selected=mzThemes.firstWhere((t)=>t.id==id,orElse:()=>mzThemes.first);
   await p.setString('mz_theme_id',selected.id);await p.setInt('accent',c);
   final normalized=s.clamp(.6,1.0).toDouble();await p.setDouble('uiScale',normalized);
-  if(mounted)setState(()=>{themeId=selected.id,accent=c,scale=normalized});
+  if(mounted)setState(() { themeId=selected.id; accent=c; scale=normalized; });
  }
  ThemeData buildTheme(MZThemePreset p){
   final a=Color(accent),bg=Color(p.background),surface=Color(p.surface),fg=Color(p.foreground),muted=Color(p.muted),border=Color(p.border);
@@ -461,7 +461,7 @@ class _MZHomeState extends State<MZHome>{
   return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
    Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),
    const SizedBox(height:8),
-   Card(child:ListTile(leading:CircleAvatar(backgroundColor:Color(widget.accent).withOpacity(.14),child:Icon(Icons.raven,color:Color(widget.accent))),title:const Text('MZ · NULLb!rd'),subtitle:const Text('Рабочее пространство и настройки'))),
+   Card(child:ListTile(leading:CircleAvatar(backgroundColor:Color(widget.accent).withOpacity(.14),child:Icon(Icons.pets,color:Color(widget.accent))),title:const Text('MZ · NULLb!rd'),subtitle:const Text('Рабочее пространство и настройки'))),
    const SizedBox(height:8),
    Text('Визуальная тема',style:Theme.of(context).textTheme.titleLarge),
    const SizedBox(height:4),
