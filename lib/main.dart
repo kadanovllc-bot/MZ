@@ -230,7 +230,7 @@ class _MZHomeState extends State<MZHome>{
   final accent=Color(widget.accent);
   final scheme=Theme.of(context).colorScheme;
   return Scaffold(
-   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
+   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==1||tab==2)IconButton(tooltip:'Настроить рабочую панель',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>MZWorkspaceBuilder(kind:tab==1?'reports':'finance'))),icon:const Icon(Icons.dashboard_customize_outlined)),IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
    bottomNavigationBar:SafeArea(top:false,child:Transform.translate(offset:Offset(0,-8*widget.scale.clamp(.6,1.0).toDouble()),child:Padding(
     padding:EdgeInsets.fromLTRB(12*widget.scale.clamp(.6,1.0).toDouble(),4*widget.scale.clamp(.6,1.0).toDouble(),12*widget.scale.clamp(.6,1.0).toDouble(),2*widget.scale.clamp(.6,1.0).toDouble()),
@@ -257,6 +257,82 @@ class _MZHomeState extends State<MZHome>{
    ))),
   );
  }
+}
+
+
+class MZWorkspaceBuilder extends StatefulWidget {
+ final String kind;
+ const MZWorkspaceBuilder({super.key,required this.kind});
+ @override State<MZWorkspaceBuilder> createState()=>_MZWorkspaceBuilderState();
+}
+class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
+ late List<Map<String,Object?>> items;
+ int? selected;
+ bool loading=true;
+ String get storageKey=>'mz_builder_${widget.kind}_v1';
+ final Map<String,List<Map<String,Object?>>> catalogs={
+  'reports':[
+   {'id':'kpi_orders','title':'Ключевые показатели','description':'Всего заказов, за месяц, в работе и выполнено','type':'Показатели','enabled':true,'span':2},
+   {'id':'funnel','title':'Воронка заказов','description':'Переходы между этапами и конверсия','type':'Аналитика','enabled':true,'span':2},
+   {'id':'money','title':'Финансовые показатели','description':'Начислено, получено, задолженность и денежный поток','type':'Финансы','enabled':true,'span':2},
+   {'id':'monthly','title':'Динамика по месяцам','description':'Сравнение заказов и сумм по периодам','type':'Графики','enabled':true,'span':2},
+   {'id':'clients','title':'Аналитика по клиентам','description':'Заказы, начисления и долг по каждому клиенту','type':'Срезы','enabled':true,'span':2},
+  ],
+  'finance':[
+   {'id':'balance','title':'Денежный баланс','description':'Поступления, выплаты и чистый поток','type':'Показатели','enabled':true,'span':2},
+   {'id':'receivables','title':'Дебиторская задолженность','description':'Список клиентов и заказов с долгом','type':'Контроль','enabled':true,'span':2},
+   {'id':'transactions','title':'Журнал операций','description':'Все поступления и выплаты с детализацией','type':'Операции','enabled':true,'span':2},
+   {'id':'accruals','title':'Начисления по заказам','description':'Начислено, авансы и остаток к выплате','type':'Показатели','enabled':true,'span':2},
+  ],
+ };
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+  final defaults=(catalogs[widget.kind]??catalogs['reports']!).map((e)=>Map<String,Object?>.from(e)).toList();
+  final prefs=await SharedPreferences.getInstance();final raw=prefs.getString(storageKey);
+  if(raw!=null){try{final saved=(jsonDecode(raw) as List).cast<Map>();final byId={for(final e in defaults)e['id']:e};final restored=<Map<String,Object?>>[];for(final entry in saved){final id=entry['id'];if(byId.containsKey(id)){final merged=Map<String,Object?>.from(byId[id as String]!);merged.addAll(Map<String,Object?>.from(entry));restored.add(merged);byId.remove(id);}}restored.addAll(byId.values);if(mounted)setState((){items=restored;selected=restored.isEmpty?null:0;loading=false;});return;}catch(_){}}
+  if(mounted)setState((){items=defaults;selected=defaults.isEmpty?null:0;loading=false;});
+ }
+ Future<void> save()async{final prefs=await SharedPreferences.getInstance();await prefs.setString(storageKey,jsonEncode(items));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Конфигурация сохранена')));}
+ Future<void> editItem(int index)async{
+  final item=items[index];final title=TextEditingController(text:'${item['title']}');String span='${item['span']??2}';
+  final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('Свойства элемента'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:title,decoration:const InputDecoration(labelText:'Название элемента')),
+   const SizedBox(height:12),
+   DropdownButtonFormField<String>(value:span,decoration:const InputDecoration(labelText:'Ширина блока'),items:const[DropdownMenuItem(value:'1',child:Text('Половина строки')),DropdownMenuItem(value:'2',child:Text('Вся строка'))],onChanged:(v)=>setD(()=>span=v??'2')),
+   const SizedBox(height:8),Align(alignment:Alignment.centerLeft,child:Text('Тип: ${item['type']} · Источник: данные MZ',style:Theme.of(context).textTheme.bodySmall)),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Применить'))])));
+  if(ok==true&&title.text.trim().isNotEmpty)setState((){items[index]['title']=title.text.trim();items[index]['span']=int.parse(span);});
+  title.dispose();
+ }
+ @override Widget build(BuildContext context){
+  if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+  final active=selected==null?null:items[selected!];
+  final title=widget.kind=='reports'?'Конструктор статистики':'Конструктор финансов';
+  return Scaffold(appBar:AppBar(title:Text(title),actions:[TextButton.icon(onPressed:save,icon:const Icon(Icons.save_outlined),label:const Text('Сохранить'))]),
+   body:LayoutBuilder(builder:(context,constraints){final wide=constraints.maxWidth>700;return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    SizedBox(width:wide?constraints.maxWidth*.36:constraints.maxWidth*.48,child:Column(children:[
+     Padding(padding:const EdgeInsets.fromLTRB(12,14,12,8),child:Row(children:[Expanded(child:Text('СТРУКТУРА ЭКРАНА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),Text('${items.where((e)=>e['enabled']==true).length} / ${items.length}',style:Theme.of(context).textTheme.labelMedium)])),
+     Expanded(child:ReorderableListView.builder(padding:const EdgeInsets.fromLTRB(8,0,8,12),itemCount:items.length,onReorder:(a,b){setState((){if(b>a)b--;final item=items.removeAt(a);items.insert(b,item);if(selected!=null){if(selected==a)selected=b;else if(a<selected!&&b>=selected!)selected=selected!-1;else if(a>selected!&&b<=selected!)selected=selected!+1;}});},itemBuilder:(context,index){final e=items[index];final chosen=selected==index;return Card(key:ValueKey(e['id']),margin:const EdgeInsets.symmetric(vertical:4),child:ListTile(selected:chosen,onTap:()=>setState(()=>selected=index),leading:const Icon(Icons.drag_indicator),title:Text('${e['title']}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text('${e['type']} · ${e['span']==1?'½ ширины':'полная ширина'}'),trailing:SizedBox(width:48,child:Switch(value:e['enabled']==true,onChanged:(v)=>setState(()=>e['enabled']=v)))));}),
+    ])),
+    const VerticalDivider(width:1),
+    Expanded(child:active==null?const Center(child:Text('Выберите элемент')):ListView(padding:const EdgeInsets.all(16),children:[
+     Row(children:[Expanded(child:Text('СВОЙСТВА ЭЛЕМЕНТА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),IconButton(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),tooltip:'Настроить')]),
+     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Icon(Icons.dashboard_customize_outlined,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Text('${active['type']}',style:Theme.of(context).textTheme.labelLarge)]),
+      const SizedBox(height:10),Text('${active['title']}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:6),Text('${active['description']}'),
+      const Divider(height:24),_propertyLine('Идентификатор','${active['id']}'),_propertyLine('Источник данных','База MZ'),_propertyLine('Размещение',active['span']==1?'Половина строки':'Полная ширина'),
+      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Показывать на экране'),value:active['enabled']==true,onChanged:(v)=>setState(()=>active['enabled']=v)),
+     ])),
+     const SizedBox(height:12),Text('ПРЕДПРОСМОТР',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold)),
+     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('${active['title']}',style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:12),Container(height:active['id']=='funnel'?104:64,width:double.infinity,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Center(child:Icon(active['id']=='funnel'?Icons.filter_alt:active['id']=='monthly'?Icons.show_chart:Icons.analytics_outlined,size:30,color:Theme.of(context).colorScheme.primary))),const SizedBox(height:8),Text('${active['description']}',style:Theme.of(context).textTheme.bodySmall),
+     ]))),
+     const SizedBox(height:8),OutlinedButton.icon(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),label:const Text('Настроить элемент')),
+    ])),
+   ]);}),
+  );
+ }
+ Widget _propertyLine(String a,String b)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[Expanded(child:Text(a,style:Theme.of(context).textTheme.bodySmall)),Text(b,style:Theme.of(context).textTheme.bodyMedium)]));
 }
 
 class OrderTemplateSettings extends StatefulWidget {
