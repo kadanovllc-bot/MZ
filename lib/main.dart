@@ -57,50 +57,10 @@ class MZRavenling extends StatelessWidget {
  final double size;
  final bool sleepy;
  const MZRavenling({super.key,this.size=104,this.sleepy=false});
- @override Widget build(BuildContext context)=>SizedBox(width:size,height:size,child:CustomPaint(painter:_MZRavenPainter(sleepy)));
-}
-class _MZRavenPainter extends CustomPainter {
- final bool sleepy;
- _MZRavenPainter(this.sleepy);
- @override void paint(Canvas canvas,Size size){
-  final sx=size.width/120, sy=size.height/120;
-  canvas.save();canvas.scale(sx,sy);
-  final black=Paint()..color=const Color(0xff17191b);
-  final feather=Paint()..color=const Color(0xff292c2e);
-  final gold=Paint()..color=const Color(0xffffc84a);
-  final white=Paint()..color=const Color(0xfffff8df);
-  final beak=Paint()..color=const Color(0xffd99a45);
-  final foot=Paint()..color=const Color(0xffb77a38)..strokeWidth=4..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
-  // Пушистый силуэт и хохолок
-  canvas.drawOval(const Rect.fromLTRB(19,31,101,105),black);
-  final crest=Path()..moveTo(37,39)..quadraticBezierTo(23,18,42,24)..quadraticBezierTo(47,12,57,29)..quadraticBezierTo(69,12,77,30)..quadraticBezierTo(91,22,86,43)..close();
-  canvas.drawPath(crest,black);
-  canvas.drawCircle(const Offset(27,58),9,feather);canvas.drawCircle(const Offset(94,57),8,feather);
-  // Крылышко
-  final wing=Path()..moveTo(26,69)..quadraticBezierTo(43,54,62,70)..quadraticBezierTo(57,91,36,94)..quadraticBezierTo(23,88,26,69);
-  canvas.drawPath(wing,feather);
-  // Большой выразительный глаз
-  if(sleepy){
-   final p=Paint()..color=const Color(0xffffd36a)..strokeWidth=5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
-   canvas.drawArc(const Rect.fromLTRB(56,48,88,73),3.45,2.1,false,p);
-  } else {
-   canvas.drawCircle(const Offset(72,59),17,white);
-   canvas.drawCircle(const Offset(75,60),11,gold);
-   canvas.drawCircle(const Offset(78,60),6,black);
-   canvas.drawCircle(const Offset(71,53),3,white);
-  }
-  // Клюв
-  final bp=Path()..moveTo(92,69)..lineTo(115,76)..lineTo(93,84)..close();canvas.drawPath(bp,beak);
-  // Лапки
-  canvas.drawLine(const Offset(53,99),const Offset(50,108),foot);
-  canvas.drawLine(const Offset(50,108),const Offset(42,111),foot);
-  canvas.drawLine(const Offset(50,108),const Offset(57,112),foot);
-  canvas.drawLine(const Offset(76,99),const Offset(79,108),foot);
-  canvas.drawLine(const Offset(79,108),const Offset(71,112),foot);
-  canvas.drawLine(const Offset(79,108),const Offset(87,111),foot);
-  canvas.restore();
- }
- @override bool shouldRepaint(covariant _MZRavenPainter old)=>old.sleepy!=sleepy;
+ @override Widget build(BuildContext context)=>SizedBox(
+  width:size,height:size,
+  child:Image.asset(sleepy?'assets/raven_sleep.webp':'assets/raven_orders.webp',fit:BoxFit.contain),
+ );
 }
 
 void main()=>runApp(const MZApp());
@@ -172,6 +132,27 @@ class MZHome extends StatefulWidget{
  @override State<MZHome> createState()=>_MZHomeState();
 }
 class _MZHomeState extends State<MZHome>{
+ Widget mascotHeader(String title,{bool sleeping=false})=>SizedBox(
+  height:104,
+  child:Stack(alignment:Alignment.centerLeft,children:[
+   Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(
+    borderRadius:BorderRadius.circular(20),
+    gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,colors:[
+     Theme.of(context).scaffoldBackgroundColor,
+     const Color(0xff21102f),
+     const Color(0xff160b21),
+    ]),
+   ))),
+   Padding(padding:const EdgeInsets.only(left:4,right:116),child:Text(title,
+    maxLines:1,overflow:TextOverflow.ellipsis,
+    style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800,color:const Color(0xfffbf4ff)))),
+   Positioned(right:0,top:0,bottom:0,width:142,child:Image.asset(
+    sleeping?'assets/raven_sleep.webp':'assets/raven_orders.webp',
+    fit:BoxFit.contain,alignment:Alignment.centerRight,
+   )),
+  ]),
+ );
+
  int tab=0;int orderFilter=0;List<Map<String,Object?>> orders=[],transactions=[],clients=[],allFiles=[],allMessages=[]; Map<String,bool> reportWidgets={'kpi_orders':true,'funnel':true,'money':true,'monthly':true,'clients':true}; Map<String,bool> financeWidgets={'balance':true,'receivables':true,'transactions':true,'accruals':true};
  Map<String,bool> cardVisibility={'customer':true,'address':true,'accepted':true,'status':true,'note':false};
  @override void initState(){super.initState();loadCardVisibility();loadBuilderSettings();refresh();}
@@ -358,7 +339,7 @@ class _MZHomeState extends State<MZHome>{
   final byClient=<String,List<Map<String,Object?>>>{};for(final r in orders){final name=(r['customer']??'Без заказчика').toString();byClient.putIfAbsent(name,()=>[]).add(r);}
   Widget metric(String title,double value,IconData icon,Color color)=>Card(child:LayoutBuilder(builder:(context,constraints){final compact=constraints.maxWidth<360;return Padding(padding:EdgeInsets.symmetric(horizontal:compact?12:16,vertical:compact?10:12),child:Row(children:[CircleAvatar(radius:compact?17:20,backgroundColor:color.withOpacity(.14),child:Icon(icon,color:color,size:compact?18:22)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,maxLines:2,overflow:TextOverflow.ellipsis),if(compact)Padding(padding:const EdgeInsets.only(top:3),child:Text(money(value),style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)))])),if(!compact)const SizedBox(width:8),if(!compact)Flexible(child:Text(money(value),maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:const TextStyle(fontWeight:FontWeight.bold)))]));}));
   return ListView(padding:const EdgeInsets.all(14),children:[
-   Text('Отчёты',style:Theme.of(context).textTheme.headlineMedium),
+   mascotHeader('Аналитика'),
    const SizedBox(height:8),
    Text('Общая сводка',style:Theme.of(context).textTheme.titleLarge),
    if(reportWidgets['kpi_orders']??true)LayoutBuilder(builder:(context,constraints){
@@ -380,7 +361,7 @@ class _MZHomeState extends State<MZHome>{
  Widget financePage(){
   final debtors=orders.where((r)=>debt(r)>0).toList();final incoming=transactions.where((r)=>r['type']=='payment').fold<double>(0,(s,r)=>s+val(r['amount']));final outgoing=transactions.where((r)=>r['type']=='expense').fold<double>(0,(s,r)=>s+val(r['amount']));final totalAccrued=orders.fold<double>(0,(s,r)=>s+accrued(r));final totalPaid=orders.fold<double>(0,(s,r)=>s+val(r['advances_paid']));
   return DefaultTabController(length:3,child:Column(children:[const TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:[Tab(text:'Баланс'),Tab(text:'Долги'),Tab(text:'История')]),Expanded(child:TabBarView(children:[
-   ListView(padding:const EdgeInsets.all(14),children:[if(financeWidgets['balance']??true)...[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Общий баланс'),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange)],if(financeWidgets['accruals']??true)...[cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange)],if(financeWidgets['receivables']??true)Card(child:ListTile(title:const Text('Задолженность заказчиков'),trailing:Text(money(debtors.fold<double>(0,(s,r)=>s+debt(r))))))]),
+   ListView(padding:const EdgeInsets.all(14),children:[mascotHeader('Финансы'),if(financeWidgets['balance']??true)...[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Общий баланс'),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange)],if(financeWidgets['accruals']??true)...[cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange)],if(financeWidgets['receivables']??true)Card(child:ListTile(title:const Text('Задолженность заказчиков'),trailing:Text(money(debtors.fold<double>(0,(s,r)=>s+debt(r))))))]),
    ListView(padding:const EdgeInsets.all(12),children:!(financeWidgets['receivables']??true)?[const Center(child:Text('Блок скрыт в конструкторе'))]:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()),
     ListView(padding:const EdgeInsets.all(12),children:!(financeWidgets['transactions']??true)?[const Center(child:Text('Блок скрыт в конструкторе'))]:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){
       final inc=r['type']=='payment';
@@ -481,7 +462,7 @@ class _MZHomeState extends State<MZHome>{
    final q=query.trim().toLowerCase();
    final visible=clients.where((e)=>['name','phone','address','note'].any((k)=>(e[k]??'').toString().toLowerCase().contains(q))).toList();
    return ListView(padding:EdgeInsets.all(compact?10:14),children:[
-    Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1),label:Text(compact?'Добавить':'Добавить клиента'))]),
+    Stack(children:[mascotHeader('Клиенты'),Positioned(right:4,top:28,child:IconButton(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1,color:Color(0xffe52ca8))))]),
     const SizedBox(height:10),
     TextField(onChanged:(v)=>setLocal(()=>query=v),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Поиск по имени, телефону или адресу',border:const OutlineInputBorder())),
     const SizedBox(height:8),
@@ -510,7 +491,7 @@ class _MZHomeState extends State<MZHome>{
   final prefsFuture=SharedPreferences.getInstance();
   const accentChoices=[0xffd936a8,0xff892c80,0xff7d2475,0xff651f62];
   return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
-   Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),
+   mascotHeader('Профиль',sleeping:true),
    const SizedBox(height:8),
    Card(child:ListTile(leading:CircleAvatar(backgroundColor:Color(widget.accent).withOpacity(.14),child:Icon(Icons.pets,color:Color(widget.accent))),title:const Text('MZ · NULLb!rd'),subtitle:const Text('Рабочее пространство и настройки'))),
    const SizedBox(height:8),
@@ -569,7 +550,7 @@ class _MZHomeState extends State<MZHome>{
   final scheme=Theme.of(context).colorScheme;
   final navScale=widget.scale.clamp(.85,1.0).toDouble();
   return Scaffold(
-   appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==1||tab==2)IconButton(tooltip:'Настроить рабочую панель',onPressed:()=>openWorkspaceBuilder(tab==1?'reports':'finance'),icon:const Icon(Icons.dashboard_customize_outlined)),IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
+   appBar:AppBar(title:Text(tab==0?'MZ':const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==1||tab==2)IconButton(tooltip:'Настроить рабочую панель',onPressed:()=>openWorkspaceBuilder(tab==1?'reports':'finance'),icon:const Icon(Icons.dashboard_customize_outlined)),IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
    bottomNavigationBar:SafeArea(top:false,child:Padding(
     padding:EdgeInsets.fromLTRB(12*navScale,5*navScale,12*navScale,3*navScale),
