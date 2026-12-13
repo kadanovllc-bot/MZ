@@ -346,11 +346,44 @@ class OrderTemplateSettings extends StatefulWidget {
 }
 class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
  List<Map<String,Object?>> fields=[],blocks=[];
+ List<Map<String,Object?>> standardFields=[
+  {'key':'number','label':'Номер заказа','visible':true,'required':false,'section':'Основное'},
+  {'key':'customer','label':'Заказчик','visible':true,'required':true,'section':'Основное'},
+  {'key':'address','label':'Адрес объекта','visible':true,'required':false,'section':'Основное'},
+  {'key':'accepted','label':'Дата принятия','visible':true,'required':false,'section':'Основное'},
+  {'key':'completed','label':'Дата выполнения','visible':true,'required':false,'section':'Основное'},
+  {'key':'status','label':'Статус заказа','visible':true,'required':true,'section':'Основное'},
+  {'key':'calculation','label':'Способ расчёта','visible':true,'required':false,'section':'Финансы'},
+  {'key':'area','label':'Площадь, м²','visible':true,'required':false,'section':'Финансы'},
+  {'key':'rate','label':'Цена за м², ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'fixed','label':'Фиксированная оплата, ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'contract','label':'Полная сумма договора, ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'percent','label':'Ваш процент, %','visible':true,'required':false,'section':'Финансы'},
+  {'key':'measurement','label':'Доход за замер, ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'penalty','label':'Штраф, ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'paid','label':'Получено авансами и оплатами, ₽','visible':true,'required':false,'section':'Финансы'},
+  {'key':'note','label':'Комментарий','visible':true,'required':false,'section':'Дополнительно'},
+ ];
  @override void initState(){super.initState();load();}
  Future<void> load()async{
+  final prefs=await SharedPreferences.getInstance();
+  final saved=prefs.getString('mz_order_standard_fields_v1');
+  if(saved!=null){try{final list=(jsonDecode(saved) as List).cast<Map>();for(final row in list){final i=standardFields.indexWhere((e)=>e['key']==row['key']);if(i>=0)standardFields[i].addAll(Map<String,Object?>.from(row));}}catch(_){}}
   final db=await openMZDatabase();
   final rows=await db.query('order_template_fields',orderBy:'sort_order,id');final b=await db.query('order_card_blocks',orderBy:'sort_order,id');
   if(mounted)setState((){fields=rows;blocks=b;});
+ }
+ Future<void> saveStandardFields()async{final p=await SharedPreferences.getInstance();await p.setString('mz_order_standard_fields_v1',jsonEncode(standardFields));}
+ Future<void> editStandardField(Map<String,Object?> row)async{
+  final label=TextEditingController(text:'${row['label']}');bool visible=row['visible']==true,required=row['required']==true;
+  final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:Text('Поле: ${row['label']}'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:label,decoration:const InputDecoration(labelText:'Название поля')),
+   SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Показывать в форме заказа'),value:visible,onChanged:(v)=>setD(()=>visible=v)),
+   SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Обязательное заполнение'),value:required,onChanged:(v)=>setD(()=>required=v)),
+   Align(alignment:Alignment.centerLeft,child:Text('Раздел: ${row['section']} · Системное поле',style:Theme.of(context).textTheme.bodySmall)),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))])));
+  if(ok==true&&label.text.trim().isNotEmpty){setState((){row['label']=label.text.trim();row['visible']=visible;row['required']=required;});await saveStandardFields();}
+  label.dispose();
  }
  Future<void> moveBlock(int index,int direction)async{final next=index+direction;if(next<0||next>=blocks.length)return;final db=await openMZDatabase();final current=blocks[index],other=blocks[next];await db.update('order_card_blocks',{'sort_order':next},where:'id=?',whereArgs:[current['id']]);await db.update('order_card_blocks',{'sort_order':index},where:'id=?',whereArgs:[other['id']]);await load();}
  Future<void> toggleBlock(Map<String,Object?> row,bool visible)async{final db=await openMZDatabase();await db.update('order_card_blocks',{'visible':visible?1:0},where:'id=?',whereArgs:[row['id']]);await load();}
@@ -428,7 +461,19 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Меняйте порядок блоков и скрывайте те, которые сейчас не нужны.')),
     ...blocks.asMap().entries.map((entry){final index=entry.key;final row=entry.value;return Card(child:ListTile(leading:const Icon(Icons.drag_handle),title:Text((row['label']??'').toString()),trailing:Wrap(spacing:0,children:[IconButton(tooltip:'Выше',onPressed:index==0?null:()=>moveBlock(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),IconButton(tooltip:'Ниже',onPressed:index==blocks.length-1?null:()=>moveBlock(index,1),icon:const Icon(Icons.arrow_downward,size:18)),Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v))])));}),
     const Divider(height:28),
-    const Text('Поля карточки заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+    const Text('Стандартные поля заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+    const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Настройка системных полей: названия, видимость и обязательность. Финансовые поля остаются связанными с расчётами.')),
+    ...['Основное','Финансы','Дополнительно'].expand((section)=>[
+     Padding(padding:const EdgeInsets.only(top:10,bottom:4),child:Text(section,style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xff19b6b0)))),
+     ...standardFields.where((f)=>f['section']==section).map((f)=>Card(child:ListTile(
+      leading:Icon(f['section']=='Финансы'?Icons.calculate_outlined:Icons.tune),
+      title:Text('${f['label']}'),
+      subtitle:Text('${f['key']} · ${f['visible']==true?'В форме':'Скрыто'} · ${f['required']==true?'Обязательно':'Необязательно'}'),
+      trailing:IconButton(tooltip:'Настроить поле',onPressed:()=>editStandardField(f),icon:const Icon(Icons.edit_outlined)),
+     )))
+    ]),
+    const Divider(height:28),
+    const Text('Пользовательские поля заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(
      padding:EdgeInsets.symmetric(vertical:8),
      child:Text('Здесь настраивается шаблон карточки заказа: добавляйте собственные поля, меняйте названия и типы данных, скрывайте ненужные поля и задавайте порядок. Значения сохраняются отдельно в каждом заказе.'),
