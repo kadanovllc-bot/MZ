@@ -900,6 +900,10 @@ class _OrderDetailsState extends State<OrderDetails> {
   await db.update('order_messages',{'text':value},where:'id=? AND order_id=?',whereArgs:[item['id'],orderId]);
   await load();
  }
+ Future<void> deleteMessage(Map<String,Object?> item)async{
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Удалить комментарий?'),content:const Text('Комментарий будет удалён из истории заказа и клиента.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))]));
+  if(ok!=true)return;final db=await openMZDatabase();await db.delete('order_messages',where:'id=? AND order_id=?',whereArgs:[item['id'],orderId]);await load();
+ }
  Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
  @override Widget build(BuildContext context)=>DefaultTabController(length:3,child:Scaffold(
   appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),actions:[IconButton(tooltip:'Редактировать заказ',onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)await load();},icon:const Icon(Icons.edit_outlined))],bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Комментарии')])),
@@ -912,7 +916,7 @@ class _OrderDetailsState extends State<OrderDetails> {
    Column(children:[
    Expanded(child:messages.isEmpty?const Center(child:Text('Комментариев пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.fromLTRB(12,10,4,10),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)])),
-    IconButton(tooltip:'Изменить комментарий',visualDensity:VisualDensity.compact,onPressed:()=>editMessage(m),icon:const Icon(Icons.edit_outlined,size:18)),
+    PopupMenuButton<String>(tooltip:'Действия с комментарием',padding:EdgeInsets.zero,onSelected:(v){if(v=='edit')editMessage(m);if(v=='delete')deleteMessage(m);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:ListTile(dense:true leading:Icon(Icons.edit_outlined),title:Text('Изменить'))),PopupMenuItem(value:'delete',child:ListTile(dense:true leading:Icon(Icons.delete_outline),title:Text('Удалить')))],),
    ]))))).toList())),
    SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Добавить комментарий',border:OutlineInputBorder()))),IconButton(tooltip:'Добавить комментарий',onPressed:sendMessage,icon:const Icon(Icons.send))])))
   ]),
