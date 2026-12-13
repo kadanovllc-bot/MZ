@@ -23,13 +23,11 @@ jobs:
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#F4F7FA" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#20C8D2" android:pathData="M82,-5 L105,-5 L52,113 L29,113 Z"/>
-              <path android:fillColor="#111B27" android:pathData="M10,59 L18,42 L26,25 L42,15 L62,12 L77,20 L86,31 L103,39 L88,45 L76,44 L69,56 L58,64 L42,63 L31,72 L18,72 L24,61 Z"/>
-              <path android:fillColor="#111B27" android:pathData="M18,57 L7,67 L27,67 L37,61 Z"/>
-              <path android:fillColor="#20C8D2" android:pathData="M69,28a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0"/>
-              <path android:fillColor="#F4F7FA" android:pathData="M14,82 L14,72 L21,72 L30,82 L39,72 L46,72 L46,100 L38,100 L38,84 L30,93 L22,84 L22,100 L14,100 Z"/>
-              <path android:fillColor="#111B27" android:pathData="M56,76 C62,70 80,70 86,76 C90,80 87,85 82,87 C90,89 91,96 85,100 C78,105 62,103 56,98 L61,91 C66,96 77,97 81,94 C84,91 79,89 72,89 L67,89 L67,82 L73,82 C80,82 83,80 80,78 C76,75 66,77 61,81 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#111111" android:pathData="M87.7,42.3 L86.5,40.5 L83.0,37.2 L79.8,35.3 L76.1,33.7 L74.5,30.1 L73.0,28.5 L70.2,26.5 L66.7,25.0 L63.0,24.0 L55.3,22.9 L51.1,22.0 L51.1,22.9 L52.4,24.7 L52.1,25.0 L50.5,25.2 L47.2,26.2 L44.1,28.3 L44.1,28.6 L46.6,29.0 L46.8,29.3 L45.0,31.7 L40.8,42.0 L38.6,45.6 L38.9,45.9 L41.0,45.4 L41.4,45.6 L41.0,47.2 L38.2,53.0 L35.7,54.2 L35.4,54.7 L38.0,54.5 L37.6,58.4 L32.7,61.2 L28.8,65.1 L26.3,70.1 L24.2,75.2 L23.8,75.5 L21.0,75.8 L19.0,77.1 L17.5,79.8 L20.0,80.1 L18.0,83.0 L12.0,86.0 L10.0,88.0 L14.0,89.0 L23.0,89.0 L31.0,88.0 L38.0,88.0 L46.0,88.0 L54.0,88.0 L62.0,87.0 L70.0,87.0 L76.0,82.0 L80.0,78.0 L84.0,72.0 L87.0,64.0 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M57,35 L59,32 L62,31 L65,32 L67,35 L66,38 L63,40 L60,39 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M30,53 L34,55 L38,59 L39,64 L37,69 L33,73 L29,75 L25,76 L27,71 L29,65 Z"/>
+              <path android:fillColor="#111111" android:pathData="M57,35 L59,32 L62,31 L65,32 L67,35 L66,38 L63,40 L60,39 Z"/>
           </vector>
           XML
           sed -i 's|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/mz_launcher"|' android/app/src/main/AndroidManifest.xml
