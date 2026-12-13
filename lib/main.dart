@@ -363,7 +363,7 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
       const SizedBox(height:10),Text('${active['title']}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:6),Text('${active['description']}'),
       const Divider(height:24),_propertyLine('Идентификатор','${active['id']}'),_propertyLine('Источник данных','База MZ'),_propertyLine('Размещение',active['span']==1?'Половина строки':'Полная ширина'),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Показывать на экране'),value:active['enabled']==true,onChanged:(v)=>setState(()=>active['enabled']=v)),
-     ])),
+     ]))),
      const SizedBox(height:12),Text('ПРЕДПРОСМОТР',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold)),
      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('${active['title']}',style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:12),Container(height:active['id']=='funnel'?104:64,width:double.infinity,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Center(child:Icon(active['id']=='funnel'?Icons.filter_alt:active['id']=='monthly'?Icons.show_chart:Icons.analytics_outlined,size:30,color:Theme.of(context).colorScheme.primary))),const SizedBox(height:8),Text('${active['description']}',style:Theme.of(context).textTheme.bodySmall),
