@@ -320,7 +320,7 @@ class _MZHomeState extends State<MZHome>{
    return ListView(padding:EdgeInsets.all(compact?10:14),children:[
     Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1),label:Text(compact?'Добавить':'Добавить клиента'))]),
     const SizedBox(height:10),
-    TextField(onChanged:(v)=>setLocal(()=>query=v),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Поиск по имени, телефону или адресу',suffixIcon:q.isEmpty?null:IconButton(onPressed:()=>setLocal(()=>query=''),icon:const Icon(Icons.close)),border:const OutlineInputBorder())),
+    TextField(onChanged:(v)=>setLocal(()=>query=v),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Поиск по имени, телефону или адресу',border:const OutlineInputBorder())),
     const SizedBox(height:8),
     if(clients.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),child:Text(q.isEmpty?'Всего клиентов: ${clients.length}':'Найдено: ${visible.length}',style:Theme.of(context).textTheme.bodySmall)),
     if(clients.isEmpty)const Card(child:ListTile(leading:Icon(Icons.people_outline),title:Text('Клиентов пока нет'),subtitle:Text('Добавьте клиента, чтобы выбирать его при создании заказа.'))),
