@@ -108,7 +108,7 @@ class _MZHomeState extends State<MZHome>{
     final selected=orderFilter==filter;
     return Expanded(child:Material(color:Colors.transparent,child:InkWell(
      borderRadius:BorderRadius.circular(16),
-     onTap:()=>setState(()=>orderFilter=filter),
+     onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderStageListPage(title:title,statuses:filter==0?const ['created','unprocessed','work']:const ['done'],orders:orders,onOpen:openOrderDetails,onEdit:editOrder,onSettings:openOrderCardSettings))),
      child:Container(
       height:76,
       padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
@@ -131,7 +131,7 @@ class _MZHomeState extends State<MZHome>{
    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[
      Expanded(child:Text('Заказы',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.bold))),
-     IconButton(tooltip:'Видимость данных в списке заказов',onPressed:configureOrderList,icon:const Icon(Icons.visibility_outlined)),IconButton(tooltip:'Настроить карточку заказа и шаблон',onPressed:openOrderCardSettings,icon:const Icon(Icons.tune)),
+     IconButton(tooltip:'Видимость данных в списке заказов',onPressed:configureOrderList,icon:const Icon(Icons.visibility_outlined)),IconButton(tooltip:'Канбан-доска и воронка продаж',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>MZKanbanBoard(orders:orders,onOpen:openOrderDetails,onEdit:editOrder,onChanged:refresh,onSettings:openOrderCardSettings,onAdd:()=>editOrder()))),icon:const Icon(Icons.view_kanban_outlined)),IconButton(tooltip:'Настроить карточку заказа и шаблон',onPressed:openOrderCardSettings,icon:const Icon(Icons.tune)),
     ])),
     Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
      statusCard('В работе',working,Icons.work_outline,const Color(0xff329cf5),0),
@@ -485,9 +485,16 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
   await load();
  }
  Future<void> remove(Map<String,Object?> row)async{
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Удалить поле?'),content:Text('Поле «${row['label']}» будет удалено из конструктора. Сохранённые значения в заказах останутся в данных, но больше не будут отображаться.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))]));
+  if(yes!=true)return;
   final db=await openMZDatabase();
   await db.delete('order_template_fields',where:'id=?',whereArgs:[row['id']]);
   await load();
+ }
+ Future<void> removeBlock(Map<String,Object?> row)async{
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Удалить блок?'),content:Text('Удалить блок «${row['label']}» из структуры карточки?'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))]));
+  if(yes!=true)return;
+  final db=await openMZDatabase();await db.delete('order_card_blocks',where:'id=?',whereArgs:[row['id']]);await load();
  }
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Настройка карточки заказа')),
@@ -496,7 +503,7 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
    children:[
     const Text('Блоки карточки',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Меняйте порядок блоков и скрывайте те, которые сейчас не нужны.')),
-    ...blocks.asMap().entries.map((entry){final index=entry.key;final row=entry.value;return Card(child:ListTile(leading:const Icon(Icons.drag_handle),title:Text((row['label']??'').toString()),trailing:Wrap(spacing:0,children:[IconButton(tooltip:'Выше',onPressed:index==0?null:()=>moveBlock(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),IconButton(tooltip:'Ниже',onPressed:index==blocks.length-1?null:()=>moveBlock(index,1),icon:const Icon(Icons.arrow_downward,size:18)),Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v))])));}),
+    ...blocks.asMap().entries.map((entry){final index=entry.key;final row=entry.value;return Card(child:ListTile(leading:const Icon(Icons.drag_handle),title:Text((row['label']??'').toString()),trailing:Wrap(spacing:0,children:[IconButton(tooltip:'Выше',onPressed:index==0?null:()=>moveBlock(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),IconButton(tooltip:'Ниже',onPressed:index==blocks.length-1?null:()=>moveBlock(index,1),icon:const Icon(Icons.arrow_downward,size:18)),Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v)),IconButton(tooltip:'Удалить блок',onPressed:()=>removeBlock(row),icon:const Icon(Icons.delete_outline))])));}),
     const Divider(height:28),
     const Text('Стандартные поля заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Настройка системных полей: названия, видимость и обязательность. Финансовые поля остаются связанными с расчётами.')),
@@ -912,4 +919,80 @@ class _MZDocumentPreviewPageState extends State<MZDocumentPreviewPage> {
     ),
     body: OfficeDocumentView(controller: controller),
   );
+}
+
+
+class OrderStageListPage extends StatelessWidget {
+ final String title; final List<String> statuses; final List<Map<String,Object?>> orders;
+ final Future<void> Function(Map<String,Object?>) onOpen;
+ final Future<void> Function([Map<String,Object?>?]) onEdit;
+ final Future<void> Function() onSettings;
+ const OrderStageListPage({super.key,required this.title,required this.statuses,required this.orders,required this.onOpen,required this.onEdit,required this.onSettings});
+ @override Widget build(BuildContext context){
+  final rows=orders.where((r)=>statuses.contains((r['status']??'work').toString())).toList();
+  const names={'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'};
+  return Scaffold(appBar:AppBar(title:Text(title),actions:[IconButton(tooltip:'Настройки карточки',onPressed:onSettings,icon:const Icon(Icons.tune))]),
+   body:rows.isEmpty?const Center(child:Text('Заказов на этом этапе пока нет')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:rows.length,itemBuilder:(context,i){final r=rows[i];final st=(r['status']??'work').toString();return Card(child:ListTile(leading:CircleAvatar(child:Text('—')),title:Text((r['customer']??'Без заказчика').toString()),subtitle:Text('№ · ${names[st]??st}'),trailing:IconButton(tooltip:'Редактировать',onPressed:()=>onEdit(r),icon:const Icon(Icons.edit_outlined)),onTap:()=>onOpen(r)));}));
+ }
+}
+
+class MZKanbanBoard extends StatefulWidget {
+ final List<Map<String,Object?>> orders;
+ final Future<void> Function(Map<String,Object?>) onOpen;
+ final Future<void> Function([Map<String,Object?>?]) onEdit;
+ final Future<void> Function() onChanged;
+ final Future<void> Function() onSettings;
+ final Future<void> Function() onAdd;
+ const MZKanbanBoard({super.key,required this.orders,required this.onOpen,required this.onEdit,required this.onChanged,required this.onSettings,required this.onAdd});
+ @override State<MZKanbanBoard> createState()=>_MZKanbanBoardState();
+}
+class _MZKanbanBoardState extends State<MZKanbanBoard>{
+ static const stages=[('created','Создан',Color(0xff8292a5)),('unprocessed','Не обработан',Color(0xffffa43a)),('work','В работе',Color(0xff329cf5)),('done','Выполнен',Color(0xff31c48d)),('cancelled','Отменён',Color(0xffe05a67))];
+ bool moving=false;
+ Future<void> move(Map<String,Object?> order,String status)async{
+  if((order['status']??'work')==status||moving)return;
+  setState(()=>moving=true);
+  final db=await openMZDatabase();
+  await db.update('orders',{'status':status},where:'id=?',whereArgs:[order['id']]);
+  await widget.onChanged();
+  if(mounted)setState(()=>moving=false);
+ }
+ Widget orderCard(Map<String,Object?> order){
+  final status=(order['status']??'work').toString();
+  return Draggable<Map<String,Object?>>(
+   data:order,
+   feedback:Material(color:Colors.transparent,child:SizedBox(width:250,child:Card(elevation:8,child:Padding(padding:const EdgeInsets.all(14),child:Text('№${order['number']??''} · ${order['customer']??'Без заказчика'}',maxLines:2))))),
+   childWhenDragging:Opacity(opacity:.25,child:_card(order)),
+   child:_card(order),
+  );
+ }
+ Widget _card(Map<String,Object?> order){
+  final status=(order['status']??'work').toString();
+  return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>widget.onOpen(order),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Expanded(child:Text('№${order['number']??'—'}',style:const TextStyle(fontWeight:FontWeight.bold))),Icon(Icons.open_in_new,size:15,color:Theme.of(context).colorScheme.primary)]),
+   const SizedBox(height:6),Text((order['customer']??'Без заказчика').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+   if((order['address']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(order['address'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+   const SizedBox(height:8),Row(children:[Expanded(child:Text((order['accepted']??'').toString(),style:Theme.of(context).textTheme.labelSmall)),IconButton(visualDensity:VisualDensity.compact,tooltip:'Изменить заказ',onPressed:()=>widget.onEdit(order),icon:const Icon(Icons.edit_outlined,size:17))]),
+  ]))));
+ }
+ @override Widget build(BuildContext context){
+  final total=widget.orders.where((o)=>(o['status']??'work')!='cancelled').length;
+  final done=widget.orders.where((o)=>o['status']=='done').length;
+  return Scaffold(appBar:AppBar(title:const Text('Канбан · Воронка продаж'),actions:[IconButton(tooltip:'Настроить карточку заказа',onPressed:widget.onSettings,icon:const Icon(Icons.tune)),IconButton(tooltip:'Новый заказ',onPressed:widget.onAdd,icon:const Icon(Icons.add))]),
+   body:Column(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(12,10,12,4),child:Row(children:[Expanded(child:Text('Всего в воронке: $total',style:const TextStyle(fontWeight:FontWeight.w600))),Text('Выполнено: $done',style:TextStyle(color:const Color(0xff31c48d),fontWeight:FontWeight.bold))])),
+    Expanded(child:LayoutBuilder(builder:(context,constraints)=>ListView.builder(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(8,8,8,16),itemCount:stages.length,itemBuilder:(context,index){
+     final stage=stages[index];final key=stage.$1;final rows=widget.orders.where((o)=>(o['status']??'work')==key).toList();
+     return DragTarget<Map<String,Object?>>(
+      onWillAcceptWithDetails:(d)=>d.data['status']!=key,
+      onAcceptWithDetails:(d)=>move(d.data,key),
+      builder:(context,candidates,rejected)=>AnimatedContainer(duration:const Duration(milliseconds:160),width:276,margin:const EdgeInsets.symmetric(horizontal:5),padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:stage.$3.withOpacity(candidates.isNotEmpty?.13:.055),borderRadius:BorderRadius.circular(16),border:Border.all(color:candidates.isNotEmpty?stage.$3:stage.$3.withOpacity(.22),width:candidates.isNotEmpty?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Row(children:[Expanded(child:Text(stage.$2,style:TextStyle(fontWeight:FontWeight.bold,color:stage.$3))),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:stage.$3.withOpacity(.15),borderRadius:BorderRadius.circular(20)),child:Text('${rows.length}',style:TextStyle(color:stage.$3,fontWeight:FontWeight.bold)))]),
+       const SizedBox(height:8),Expanded(child:rows.isEmpty?Center(child:Text('Перетащите заказ сюда',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)):ListView.builder(itemCount:rows.length,itemBuilder:(context,i)=>orderCard(rows[i]))),
+      ])),
+     );
+    }))),
+    if(moving)const LinearProgressIndicator(),
+   ]));
+ }
 }
