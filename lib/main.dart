@@ -325,7 +325,7 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
      subtitle:Text('${e['type']} · ${e['span']==1?'½ ширины':'полная ширина'}'),
      trailing:PopupMenuButton<String>(tooltip:'Действия с элементом',onSelected:(v)async{
       if(v=='edit')await editItem(index);
-      if(v=='delete'){final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('Удалить элемент?'),content:Text('«${e['title']}» будет удалён из конфигурации.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить'))]));if(ok==true&&mounted)setState((){items.removeAt(index);if(items.isEmpty){selected=null;mobileShowDetails=false;}else{selected=(selected??0).clamp(0,items.length-1);}});}
+      if(v=='delete'){final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('Удалить элемент?'),content:Text('«${e['title']}» будет удалён из конфигурации.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить'))]));if(ok==true&&mounted)setState((){items.removeAt(index);if(items.isEmpty){selected=null;mobileShowDetails=false;}else{selected=(selected??0).clamp(0,items.length-1).toInt();}});}
      },itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:ListTile(leading:Icon(Icons.tune),title:Text('Настроить'))),PopupMenuItem(value:'delete',child:ListTile(leading:Icon(Icons.delete_outline),title:Text('Удалить')))]),
     ));
    },
@@ -354,7 +354,6 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
  }
  @override Widget build(BuildContext context){
   if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
-  final active=selected==null?null:items[selected!];
   final title=widget.kind=='reports'?'Конструктор статистики':'Конструктор финансов';
   return Scaffold(appBar:AppBar(title:Text(title),actions:[TextButton.icon(onPressed:save,icon:const Icon(Icons.save_outlined),label:const Text('Сохранить'))]),
    body:LayoutBuilder(builder:(context,constraints){
