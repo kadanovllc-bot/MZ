@@ -107,22 +107,49 @@ class _MZHomeState extends State<MZHome>{
   if(selected==null&&orders.isNotEmpty&&type=='payment')selected=orders.first['id'] as int?;
   final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('Операция'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
    DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Тип операции'),items:const[DropdownMenuItem(value:'payment',child:Text('Поступление')),DropdownMenuItem(value:'expense',child:Text('Выплата'))],onChanged:(v)=>setD(()=>type=v??'payment')),
-   if(type=='payment')DropdownButtonFormField<int>(value:selected,decoration:const InputDecoration(labelText:'Заказ'),items:orders.map((r)=>DropdownMenuItem(value:r['id'] as int,child:Text('№${r['number']} · ${r['customer']}',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setD(()=>selected=v)),
+   if(type=='payment')DropdownButtonFormField<int>(isExpanded:true,value:selected,decoration:const InputDecoration(labelText:'Заказ'),items:orders.map((r)=>DropdownMenuItem(value:r['id'] as int,child:Text('№${r['number']} · ${r['customer']}',maxLines:1,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setD(()=>selected=v)),
    TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Сумма, ₽')),
    TextField(controller:note,decoration:const InputDecoration(labelText:'Комментарий'),maxLines:2),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))])));
   final n=parse(amount.text);
   if(ok==true&&n>0&&(type!='payment'||selected!=null)){
-   final db=await openMZDatabase();final oldType=(operation['type']??'').toString();final oldOrder=operation['order_id'] as int?;final oldAmount=val(operation['amount']);
-   if(oldType=='payment'&&oldOrder!=null){final row=orders.where((e)=>e['id']==oldOrder).toList();if(row.isNotEmpty)await db.update('orders',{'advances_paid':(val(row.first['advances_paid'])-oldAmount).clamp(0,double.infinity)},where:'id=?',whereArgs:[oldOrder]);}
-   if(type=='payment'&&selected!=null){final row=orders.where((e)=>e['id']==selected).toList();if(row.isNotEmpty)await db.update('orders',{'advances_paid':val(row.first['advances_paid'])+n},where:'id=?',whereArgs:[selected]);}
-   await db.update('financial_transactions',{'order_id':type=='payment'?selected:null,'type':type,'amount':n,'note':note.text.trim()},where:'id=?',whereArgs:[operation['id']]);await refresh();
+   final db=await openMZDatabase();
+   await db.transaction((txn)async{
+    Future<void> adjustOrder(int id,double delta)async{
+     final rows=await txn.query('orders',columns:['advances_paid'],where:'id=?',whereArgs:[id],limit:1);
+     if(rows.isEmpty)return;
+     final current=val(rows.first['advances_paid']);
+     final next=(current+delta).clamp(0.0,double.infinity).toDouble();
+     await txn.update('orders',{'advances_paid':next},where:'id=?',whereArgs:[id]);
+    }
+    final oldType=(operation['type']??'').toString();
+    final oldOrder=operation['order_id'] as int?;
+    final oldAmount=val(operation['amount']);
+    if(oldType=='payment'&&oldOrder!=null)await adjustOrder(oldOrder,-oldAmount);
+    if(type=='payment'&&selected!=null)await adjustOrder(selected!,n);
+    await txn.update('financial_transactions',{'order_id':type=='payment'?selected:null,'type':type,'amount':n,'note':note.text.trim()},where:'id=?',whereArgs:[operation['id']]);
+   });
+   await refresh();
   }
   amount.dispose();note.dispose();
  }
  Future<void> deleteOperation(Map<String,Object?> operation)async{
   final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Удалить операцию?'),content:const Text('Операция будет удалена из истории. Связанная сумма оплаты заказа также будет пересчитана.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))]));
-  if(yes==true){final db=await openMZDatabase();if(operation['type']=='payment'&&operation['order_id']!=null){final id=operation['order_id'];final row=orders.where((e)=>e['id']==id).toList();if(row.isNotEmpty)await db.update('orders',{'advances_paid':(val(row.first['advances_paid'])-val(operation['amount'])).clamp(0,double.infinity)},where:'id=?',whereArgs:[id]);}await db.delete('financial_transactions',where:'id=?',whereArgs:[operation['id']]);await refresh();}
+  if(yes==true){
+   final db=await openMZDatabase();
+   await db.transaction((txn)async{
+    if(operation['type']=='payment'&&operation['order_id']!=null){
+     final id=operation['order_id'] as int;
+     final rows=await txn.query('orders',columns:['advances_paid'],where:'id=?',whereArgs:[id],limit:1);
+     if(rows.isNotEmpty){
+      final next=(val(rows.first['advances_paid'])-val(operation['amount'])).clamp(0.0,double.infinity).toDouble();
+      await txn.update('orders',{'advances_paid':next},where:'id=?',whereArgs:[id]);
+     }
+    }
+    await txn.delete('financial_transactions',where:'id=?',whereArgs:[operation['id']]);
+   });
+   await refresh();
+  }
  }
  Widget cardMetric(String title,double amount,IconData icon,{Color color=const Color(0xff168df5)})=>Card(child:ListTile(leading:CircleAvatar(backgroundColor:color.withOpacity(.16),child:Icon(icon,color:color)),title:Text(title),subtitle:Text(money(amount),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold))));
  Widget ordersPage(){
