@@ -485,17 +485,35 @@ class _OrderDetailsState extends State<OrderDetails> {
   await OpenFilex.open(file.path);
  }
  Future<void> removeFile(int id)async{final db=await openMZDatabase();await db.delete('order_files',where:'id=?',whereArgs:[id]);await load();}
+ Future<void> editMessage(Map<String,Object?> item)async{
+  final controller=TextEditingController(text:(item['text']??'').toString());
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   title:const Text('Изменить комментарий'),
+   content:TextField(controller:controller,minLines:2,maxLines:6,decoration:const InputDecoration(labelText:'Комментарий',border:OutlineInputBorder())),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))],
+  ));
+  final value=controller.text.trim();controller.dispose();
+  if(ok!=true||value.isEmpty)return;
+  final db=await openMZDatabase();
+  await db.update('order_messages',{'text':value},where:'id=? AND order_id=?',whereArgs:[item['id'],orderId]);
+  await load();
+ }
  Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
  @override Widget build(BuildContext context)=>DefaultTabController(length:3,child:Scaffold(
-  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Сообщения')])),
+  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),actions:[IconButton(tooltip:'Редактировать заказ',onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)await load();},icon:const Icon(Icons.edit_outlined))],bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Комментарии')])),
   body:TabBarView(children:[
    ListView(padding:const EdgeInsets.all(16),children:[
     if(currentOrder['cover']!=null)ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.memory(currentOrder['cover'] as Uint8List,height:170,width:double.infinity,fit:BoxFit.cover)),
     ..._orderedCardBlocks(),
-    const SizedBox(height:8),FilledButton.icon(onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)Navigator.pop(context,true);},icon:const Icon(Icons.edit),label:const Text('Изменить заказ')),
    ]),
    Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Документы и изображения')),FilledButton.icon(onPressed:addFiles,icon:const Icon(Icons.attach_file),label:const Text('Добавить'))])),Expanded(child:files.isEmpty?const Center(child:Text('Файлов пока нет')):ListView(children:files.map((f)=>Card(child:ListTile(leading:_fileThumbnail(f,size:54),title:Text(f['name'] as String),subtitle:Text('${_sizeText(val(f['size']))} · ${DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(f['added_at'] as String))}'),onTap:()=>previewAttachment(f),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>removeFile(f['id'] as int))))).toList()))]),
-   Column(children:[Expanded(child:messages.isEmpty?const Center(child:Text('Сообщений пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)]))))).toList())),SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Написать сообщение',border:OutlineInputBorder()))),IconButton(onPressed:sendMessage,icon:const Icon(Icons.send))])))]),
+   Column(children:[
+   Expanded(child:messages.isEmpty?const Center(child:Text('Комментариев пока нет')):ListView(padding:const EdgeInsets.all(12),reverse:true,children:messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Card(child:Padding(padding:const EdgeInsets.fromLTRB(12,10,4,10),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['text'] as String),const SizedBox(height:4),Text(DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(m['created_at'] as String)),style:Theme.of(context).textTheme.labelSmall)])),
+    IconButton(tooltip:'Изменить комментарий',visualDensity:VisualDensity.compact,onPressed:()=>editMessage(m),icon:const Icon(Icons.edit_outlined,size:18)),
+   ]))))).toList())),
+   SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[Expanded(child:TextField(controller:message,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Добавить комментарий',border:OutlineInputBorder()))),IconButton(tooltip:'Добавить комментарий',onPressed:sendMessage,icon:const Icon(Icons.send))])))
+  ]),
   ])
  ));
  bool _isImageFile(String name)=>RegExp(r'\.(jpg|jpeg|png|gif|webp|bmp|heic)$',caseSensitive:false).hasMatch(name);
