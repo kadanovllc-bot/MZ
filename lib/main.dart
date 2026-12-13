@@ -314,20 +314,53 @@ class _MZHomeState extends State<MZHome>{
  Future<void> openClientDetails(Map<String,Object?> client)async{
   final id=client['id'];
   final linked=orders.where((o)=>o['client_id']==id).toList();
+  final orderIds=linked.map((o)=>o['id']).whereType<int>().toSet();
+  final history=transactions.where((t)=>orderIds.contains(t['order_id'])).toList()
+   ..sort((a,b)=>(b['id'] as int).compareTo(a['id'] as int));
+  final totalAccrued=linked.fold<double>(0,(sum,o)=>sum+accrued(o));
+  final totalPaid=linked.fold<double>(0,(sum,o)=>sum+val(o['advances_paid']));
+  final totalDebt=linked.fold<double>(0,(sum,o)=>sum+debt(o));
+  final totalPayments=history.where((t)=>t['type']=='payment').fold<double>(0,(sum,t)=>sum+val(t['amount']));
+  final totalFiles=allFiles.where((f)=>orderIds.contains(f['order_id'])).length;
+  final totalMessages=allMessages.where((m)=>orderIds.contains(m['order_id'])).length;
   await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
    title:Text((client['name']??'Клиент').toString()),
-   content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440,maxHeight:520),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+   content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460,maxHeight:560),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
     if((client['phone']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.phone_outlined),title:Text(client['phone'].toString())),
     if((client['address']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.location_on_outlined),title:Text(client['address'].toString())),
     if((client['note']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.notes_outlined),title:Text(client['note'].toString())),
     const Divider(),
-    Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('Заказы · ${linked.length}',style:const TextStyle(fontWeight:FontWeight.bold))),
+    const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('Финансы по клиенту',style:TextStyle(fontWeight:FontWeight.bold))),
+    Wrap(spacing:8,runSpacing:8,children:[
+     _clientMetric('Начислено',money(totalAccrued),Icons.request_quote_outlined),
+     _clientMetric('Получено',money(totalPaid),Icons.payments_outlined),
+     _clientMetric('Остаток',money(totalDebt),Icons.account_balance_wallet_outlined),
+    ]),
+    Padding(padding:const EdgeInsets.only(top:6),child:Text('По истории операций: ${money(totalPayments)} поступлений',style:Theme.of(context).textTheme.bodySmall)),
+    const Divider(),
+    Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('Заказы · ${linked.length}',style:const TextStyle(fontWeight:FontWeight.bold))),
     if(linked.isEmpty)const Text('У клиента пока нет связанных заказов.'),
-    ...linked.map((o)=>ListTile(contentPadding:EdgeInsets.zero,title:Text('№${o['number']??'—'} · ${o['customer']??''}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text((o['status']??'').toString()),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(dialogContext);openOrderDetails(o);})),
+    ...linked.map((o){
+     final oid=o['id'];
+     final files=allFiles.where((f)=>f['order_id']==oid).length;
+     final messages=allMessages.where((m)=>m['order_id']==oid).length;
+     return ListTile(contentPadding:EdgeInsets.zero,title:Text('№${o['number']??'—'} · ${o['customer']??''}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text('${(o['status']??'').toString()} · Долг: ${money(debt(o))} · Файлы: $files · Сообщения: $messages',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(dialogContext);openOrderDetails(o);});
+    }),
+    const Divider(),
+    Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('История операций · ${history.length}',style:const TextStyle(fontWeight:FontWeight.bold))),
+    if(history.isEmpty)const Text('Связанных финансовых операций пока нет.'),
+    ...history.map((t){
+     final incoming=t['type']=='payment';
+     return ListTile(contentPadding:EdgeInsets.zero,dense:true,leading:Icon(incoming?Icons.south_west:Icons.north_east,color:incoming?Colors.green:Colors.orange),title:Text('${incoming?'Поступление':'Выплата'} · ${money(val(t['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text('${t['date']??''}${(t['note']??'').toString().isEmpty?'':' · ${t['note']}'}',maxLines:2,overflow:TextOverflow.ellipsis));
+    }),
+    const Divider(),
+    Text('Материалы заказов: $totalFiles файлов · $totalMessages сообщений',style:Theme.of(context).textTheme.bodySmall),
    ]))),
    actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('Закрыть')),FilledButton.icon(onPressed:(){Navigator.pop(dialogContext);editClient(client);},icon:const Icon(Icons.edit_outlined),label:const Text('Изменить'))],
   ));
  }
+ Widget _clientMetric(String title,String value,IconData icon)=>SizedBox(width:126,child:Card(margin:EdgeInsets.zero,child:Padding(padding:const EdgeInsets.all(9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,size:18,color:Theme.of(context).colorScheme.primary),const SizedBox(height:5),Text(title,style:Theme.of(context).textTheme.bodySmall),Text(value,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold))]))));
+
  Widget clientsPage(){
   String query='';
   return StatefulBuilder(builder:(context,setLocal)=>LayoutBuilder(builder:(context,constraints){
