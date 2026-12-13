@@ -54,20 +54,69 @@ double debt(Map<String,Object?> r)=>(accrued(r)-val(r['advances_paid'])).clamp(0
 
 void main()=>runApp(const MZApp());
 class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
+class MZThemePreset {
+ final String id,name,description;
+ final bool dark;
+ final int background,surface,accent,foreground,muted,border;
+ const MZThemePreset(this.id,this.name,this.description,this.dark,this.background,this.surface,this.accent,this.foreground,this.muted,this.border);
+}
+const mzThemes=<MZThemePreset>[
+ MZThemePreset('minimal','Minimal','Светлый минимализм · утверждённый стиль',false,0xfff4f5f2,0xffffffff,0xff56847d,0xff202725,0xff78817d,0xffe3e7e2),
+ MZThemePreset('graphite','Graphite','Спокойный графитовый интерфейс',true,0xff171b1e,0xff242a2e,0xff91aaa3,0xfff0f3f1,0xffa4afaa,0xff343c40),
+ MZThemePreset('light','Light','Чистая светлая тема',false,0xfff5f7fb,0xffffffff,0xff5277d5,0xff202638,0xff778197,0xffe4e9f2),
+ MZThemePreset('plum','Plum','Фирменная глубокая палитра MZ',true,0xff11051b,0xff2b0e38,0xffd936a8,0xfff7edf7,0xffb9a8bd,0xff492b52),
+ MZThemePreset('nature','Nature','Мягкие природные оттенки',false,0xfff1f4ec,0xffffffff,0xff66865a,0xff263024,0xff788572,0xffe1e8dc),
+ MZThemePreset('ocean','Ocean','Прохладная морская палитра',false,0xffedf4f6,0xffffffff,0xff347f9c,0xff20343c,0xff71858c,0xffdce8ec),
+];
 class _MZAppState extends State<MZApp>{
- bool dark=true;int accent=0xffd936a8;double scale=.6;
+ String themeId='minimal'; int accent=0xff56847d; double scale=.8;
+ MZThemePreset get preset=>mzThemes.firstWhere((t)=>t.id==themeId,orElse:()=>mzThemes.first);
  @override void initState(){super.initState();load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();roundMoney=p.getBool('roundMoney')??true;if(!(p.getBool('uiScaleV2')??false)){await p.setDouble('uiScale',.6);await p.setBool('uiScaleV2',true);}var savedAccent=p.getInt('accent')??0xffd936a8;if(!const [0xffd936a8,0xff892c80,0xff7d2475,0xff651f62].contains(savedAccent)){savedAccent=0xffd936a8;await p.setInt('accent',savedAccent);}if(mounted)setState((){dark=p.getBool('dark')??true;accent=savedAccent;scale=(p.getDouble('uiScale')??.6).clamp(.6,1.0).toDouble();});}
- Future<void> settings(bool d,int c,double s)async{final p=await SharedPreferences.getInstance();await p.setBool('dark',d);await p.setInt('accent',c);final normalized=s.clamp(.6,1.0).toDouble();await p.setDouble('uiScale',normalized);if(mounted)setState((){dark=d;accent=c;scale=normalized;});}
- @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,themeMode:dark?ThemeMode.dark:ThemeMode.light,
- theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent)),visualDensity:VisualDensity(horizontal:(scale.clamp(.6,1.0)-1).toDouble()*4,vertical:(scale.clamp(.6,1.0)-1).toDouble()*4),iconTheme:IconThemeData(size:24*scale.clamp(.6,1.0).toDouble()),appBarTheme:AppBarTheme(toolbarHeight:56*scale.clamp(.6,1.0).toDouble()),listTileTheme:ListTileThemeData(minVerticalPadding:4*scale.clamp(.6,1.0).toDouble(),dense:scale<.85),inputDecorationTheme:InputDecorationTheme(isDense:scale<.85,contentPadding:EdgeInsets.symmetric(horizontal:12*scale.clamp(.6,1.0).toDouble(),vertical:16*scale.clamp(.6,1.0).toDouble())),filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:Color(accent),foregroundColor:Colors.white)),floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:Color(accent),foregroundColor:Colors.white),switchTheme:SwitchThemeData(thumbColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null),trackColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent).withOpacity(.35):null)),sliderTheme:SliderThemeData(activeTrackColor:Color(accent),thumbColor:Color(accent),inactiveTrackColor:Color(accent).withOpacity(.22)),checkboxTheme:CheckboxThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null)),radioTheme:RadioThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null)),progressIndicatorTheme:ProgressIndicatorThemeData(color:Color(accent)),navigationBarTheme:NavigationBarThemeData(indicatorColor:Color(accent).withOpacity(.18))),
- darkTheme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:Color(accent),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff11051b),cardColor:const Color(0xff2b0e38),canvasColor:const Color(0xff11051b),visualDensity:VisualDensity(horizontal:(scale.clamp(.6,1.0)-1).toDouble()*4,vertical:(scale.clamp(.6,1.0)-1).toDouble()*4),iconTheme:IconThemeData(size:24*scale.clamp(.6,1.0).toDouble()),appBarTheme:AppBarTheme(toolbarHeight:56*scale.clamp(.6,1.0).toDouble()),listTileTheme:ListTileThemeData(minVerticalPadding:4*scale.clamp(.6,1.0).toDouble(),dense:scale<.85),inputDecorationTheme:InputDecorationTheme(isDense:scale<.85,contentPadding:EdgeInsets.symmetric(horizontal:12*scale.clamp(.6,1.0).toDouble(),vertical:16*scale.clamp(.6,1.0).toDouble())),filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:Color(accent),foregroundColor:Colors.white)),floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:Color(accent),foregroundColor:Colors.white),switchTheme:SwitchThemeData(thumbColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null),trackColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent).withOpacity(.35):null)),sliderTheme:SliderThemeData(activeTrackColor:Color(accent),thumbColor:Color(accent),inactiveTrackColor:Color(accent).withOpacity(.22)),checkboxTheme:CheckboxThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null)),radioTheme:RadioThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?Color(accent):null)),progressIndicatorTheme:ProgressIndicatorThemeData(color:Color(accent)),navigationBarTheme:NavigationBarThemeData(indicatorColor:Color(accent).withOpacity(.18))),
- builder:(c,child){final m=MediaQuery.of(c);final s=scale.clamp(.6,1.0).toDouble();return MediaQuery(data:m.copyWith(textScaler:TextScaler.linear(s)),child:child??const SizedBox());},
- home:MZHome(dark:dark,accent:accent,scale:scale,onSettings:settings));
+ Future<void> load()async{
+  final p=await SharedPreferences.getInstance();roundMoney=p.getBool('roundMoney')??true;
+  final savedTheme=p.getString('mz_theme_id')??'minimal';
+  final selected=mzThemes.firstWhere((t)=>t.id==savedTheme,orElse:()=>mzThemes.first);
+  final savedAccent=p.getInt('accent')??selected.accent;
+  if(mounted)setState(()=>{themeId=selected.id,accent=savedAccent,scale=(p.getDouble('uiScale')??.8).clamp(.6,1.0).toDouble()});
+ }
+ Future<void> settings(String id,int c,double s)async{
+  final p=await SharedPreferences.getInstance();final selected=mzThemes.firstWhere((t)=>t.id==id,orElse:()=>mzThemes.first);
+  await p.setString('mz_theme_id',selected.id);await p.setInt('accent',c);
+  final normalized=s.clamp(.6,1.0).toDouble();await p.setDouble('uiScale',normalized);
+  if(mounted)setState(()=>{themeId=selected.id,accent=c,scale=normalized});
+ }
+ ThemeData buildTheme(MZThemePreset p){
+  final a=Color(accent),bg=Color(p.background),surface=Color(p.surface),fg=Color(p.foreground),muted=Color(p.muted),border=Color(p.border);
+  final brightness=p.dark?Brightness.dark:Brightness.light;
+  final scheme=ColorScheme.fromSeed(seedColor:a,brightness:brightness).copyWith(primary:a,onPrimary:p.dark?const Color(0xff17121a):Colors.white,surface:surface,onSurface:fg,outlineVariant:border,secondary:a,tertiary:muted);
+  final density=((scale-1)*3.2);
+  return ThemeData(useMaterial3:true,brightness:brightness,colorScheme:scheme,scaffoldBackgroundColor:bg,canvasColor:bg,cardColor:surface,
+   visualDensity:VisualDensity(horizontal:density,vertical:density),
+   iconTheme:IconThemeData(size:24*scale,color:fg),
+   appBarTheme:AppBarTheme(toolbarHeight:56*scale,backgroundColor:bg,foregroundColor:fg,elevation:0, surfaceTintColor:Colors.transparent),
+   cardTheme:CardThemeData(color:surface,elevation:0,margin:const EdgeInsets.symmetric(vertical:6),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:BorderSide(color:border.withOpacity(.8)))),
+   dividerTheme:DividerThemeData(color:border,thickness:1),
+   textTheme:ThemeData(brightness:brightness).textTheme.apply(bodyColor:fg,displayColor:fg),
+   listTileTheme:ListTileThemeData(iconColor:muted,textColor:fg,minVerticalPadding:4*scale,dense:scale<.85),
+   inputDecorationTheme:InputDecorationTheme(isDense:scale<.85,filled:true,fillColor:p.dark?surface.withOpacity(.72):bg,border:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:border)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:border)),contentPadding:EdgeInsets.symmetric(horizontal:12*scale,vertical:14*scale)),
+   filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:a,foregroundColor:scheme.onPrimary,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),padding:EdgeInsets.symmetric(horizontal:18*scale,vertical:13*scale))),
+   floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:a,foregroundColor:scheme.onPrimary),
+   switchTheme:SwitchThemeData(thumbColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?a:null),trackColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?a.withOpacity(.35):null)),
+   sliderTheme:SliderThemeData(activeTrackColor:a,thumbColor:a,inactiveTrackColor:a.withOpacity(.22)),
+   checkboxTheme:CheckboxThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?a:null)),
+   radioTheme:RadioThemeData(fillColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?a:null)),
+   progressIndicatorTheme:ProgressIndicatorThemeData(color:a),
+   navigationBarTheme:NavigationBarThemeData(indicatorColor:a.withOpacity(.16),backgroundColor:surface, elevation:0),
+   snackBarTheme:SnackBarThemeData(backgroundColor:surface,contentTextStyle:TextStyle(color:fg)),
+  );
+ }
+ @override Widget build(BuildContext context)=>MaterialApp(title:'MZ',debugShowCheckedModeBanner:false,theme:buildTheme(preset),themeMode:ThemeMode.light,
+  builder:(c,child){final m=MediaQuery.of(c);return MediaQuery(data:m.copyWith(textScaler:TextScaler.linear(scale.clamp(.6,1.0).toDouble())),child:child??const SizedBox());},
+  home:MZHome(themeId:themeId,accent:accent,scale:scale,onSettings:settings));
 }
 class MZHome extends StatefulWidget{
- final bool dark;final int accent;final double scale;final Future<void> Function(bool,int,double) onSettings;
- const MZHome({super.key,required this.dark,required this.accent,required this.scale,required this.onSettings});
+ final String themeId;final int accent;final double scale;final Future<void> Function(String,int,double) onSettings;
+ const MZHome({super.key,required this.themeId,required this.accent,required this.scale,required this.onSettings});
  @override State<MZHome> createState()=>_MZHomeState();
 }
 class _MZHomeState extends State<MZHome>{
@@ -406,12 +455,36 @@ class _MZHomeState extends State<MZHome>{
   }));
 }
   Widget profilePage(){
-   final prefsFuture=SharedPreferences.getInstance();
-    const colors=[0xffd936a8,0xff892c80,0xff7d2475,0xff651f62];
-  return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
-   Card(child:SwitchListTile(title:const Text('Тёмная тема'),value:widget.dark,onChanged:(v)=>widget.onSettings(v,widget.accent,widget.scale))),
-    Card(child:SwitchListTile(title:const Text('Округлять суммы до рублей'),subtitle:Text(roundMoney?'Копейки скрыты':'Показывать копейки'),value:roundMoney,onChanged:(v)async{roundMoney=v;final p=await prefsFuture;await p.setBool('roundMoney',v);if(mounted)setState((){});})), 
-   Card(child:Column(children:[ListTile(title:Text('Масштаб интерфейса · ${(widget.scale.clamp(.6,1.0)*100).round()}%')),Slider(min:.6,max:1.0,divisions:8,value:widget.scale.clamp(.6,1.0).toDouble(),onChanged:(v)=>widget.onSettings(widget.dark,widget.accent,v)),const ListTile(title:Text('Цвет оформления, кнопок и навигации')),Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:12,children:colors.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.dark,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:15,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:16):null))).toList()))])),
+  final prefsFuture=SharedPreferences.getInstance();
+  final active=mzThemes.firstWhere((t)=>t.id==widget.themeId,orElse:()=>mzThemes.first);
+  const accentChoices=[0xffd936a8,0xff892c80,0xff7d2475,0xff651f62];
+  return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
+   Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),
+   const SizedBox(height:8),
+   Card(child:ListTile(leading:CircleAvatar(backgroundColor:Color(widget.accent).withOpacity(.14),child:Icon(Icons.raven,color:Color(widget.accent))),title:const Text('MZ · NULLb!rd'),subtitle:const Text('Рабочее пространство и настройки'))),
+   const SizedBox(height:8),
+   Text('Визуальная тема',style:Theme.of(context).textTheme.titleLarge),
+   const SizedBox(height:4),
+   Text('Меняет всё оформление приложения: фон, карточки, поверхности, текст, кнопки и навигацию.',style:Theme.of(context).textTheme.bodySmall),
+   const SizedBox(height:10),
+   ...mzThemes.map((t){
+    final selected=t.id==widget.themeId;
+    return Card(child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()=>widget.onSettings(t.id,t.accent,widget.scale),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+     Container(width:52,height:42,decoration:BoxDecoration(color:Color(t.background),borderRadius:BorderRadius.circular(12),border:Border.all(color:Color(t.border))),child:Center(child:Container(width:29,height:22,decoration:BoxDecoration(color:Color(t.surface),borderRadius:BorderRadius.circular(7)),child:Align(alignment:Alignment.centerRight,child:Container(width:9,height:22,decoration:BoxDecoration(color:Color(t.accent),borderRadius:BorderRadius.circular(5))))))),
+     const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t.name,style:const TextStyle(fontWeight:FontWeight.w700)),Text(t.description,style:Theme.of(context).textTheme.bodySmall)])),
+     if(selected)Icon(Icons.check_circle,color:Color(widget.accent)) else Icon(Icons.circle_outlined,color:Theme.of(context).colorScheme.outline),
+    ]))));
+   }),
+   const SizedBox(height:12),
+   Card(child:Column(children:[
+    ListTile(title:const Text('Акцентный цвет'),subtitle:const Text('Фирменные оттенки MZ')),
+    Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Wrap(spacing:14,runSpacing:10,children:accentChoices.map((c)=>InkWell(onTap:()=>widget.onSettings(widget.themeId,c,widget.scale),child:CircleAvatar(backgroundColor:Color(c),radius:17,child:widget.accent==c?const Icon(Icons.check,color:Colors.white,size:17):null))).toList())),
+   ])),
+   Card(child:Column(children:[
+    ListTile(title:Text('Масштаб интерфейса · ${(widget.scale.clamp(.6,1.0)*100).round()}%'),subtitle:const Text('Меняет размеры текста, кнопок и нижней навигации')),
+    Slider(min:.6,max:1.0,divisions:8,value:widget.scale.clamp(.6,1.0).toDouble(),onChanged:(v)=>widget.onSettings(widget.themeId,widget.accent,v)),
+   ])),
+   Card(child:SwitchListTile(title:const Text('Округлять суммы до рублей'),subtitle:Text(roundMoney?'Копейки скрыты':'Показывать копейки'),value:roundMoney,onChanged:(v)async{roundMoney=v;final p=await prefsFuture;await p.setBool('roundMoney',v);if(mounted)setState((){});})),
   ]);
  }
  Widget _navItem(int index,IconData icon,String label){
@@ -449,7 +522,7 @@ class _MZHomeState extends State<MZHome>{
    body:pages[tab],
    bottomNavigationBar:SafeArea(top:false,child:Padding(
     padding:EdgeInsets.fromLTRB(12*navScale,5*navScale,12*navScale,3*navScale),
-    child:SizedBox(height:78*navScale,child:Stack(clipBehavior:Clip.none,alignment:Alignment.bottomCenter,children:[
+    child:SizedBox(height:78*navScale,child:Transform.translate(offset:Offset(0,-18*navScale),child:Stack(clipBehavior:Clip.none,alignment:Alignment.bottomCenter,children:[
      Container(
       height:58*navScale,
       padding:EdgeInsets.fromLTRB(5*navScale,5*navScale,5*navScale,4*navScale),
@@ -472,7 +545,7 @@ class _MZHomeState extends State<MZHome>{
       child:InkWell(customBorder:const CircleBorder(),onTap:()=>editOrder(),
        child:SizedBox(width:38*navScale,height:38*navScale,child:Icon(Icons.add,color:scheme.onPrimary,size:21*navScale))),
      )),
-    ])),
+    ]))),
    )),
   );
  }
