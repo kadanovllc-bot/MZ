@@ -322,7 +322,10 @@ class _MZHomeState extends State<MZHome>{
   final totalDebt=linked.fold<double>(0,(sum,o)=>sum+debt(o));
   final totalPayments=history.where((t)=>t['type']=='payment').fold<double>(0,(sum,t)=>sum+val(t['amount']));
   final totalFiles=allFiles.where((f)=>orderIds.contains(f['order_id'])).length;
-  final totalMessages=allMessages.where((m)=>orderIds.contains(m['order_id'])).length;
+  final clientMessages=allMessages.where((m)=>orderIds.contains(m['order_id'])).toList()
+   ..sort((a,b)=>DateTime.parse((b['created_at']??'1970-01-01').toString()).compareTo(DateTime.parse((a['created_at']??'1970-01-01').toString())));
+  final recentMessages=clientMessages.take(8).toList();
+  final totalMessages=clientMessages.length;
   await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
    title:Text((client['name']??'Клиент').toString()),
    content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460,maxHeight:560),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -346,6 +349,15 @@ class _MZHomeState extends State<MZHome>{
      final messages=allMessages.where((m)=>m['order_id']==oid).length;
      return ListTile(contentPadding:EdgeInsets.zero,title:Text('№${o['number']??'—'} · ${o['customer']??''}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text('${(o['status']??'').toString()} · Долг: ${money(debt(o))} · Файлы: $files · Сообщения: $messages',maxLines:2,overflow:TextOverflow.ellipsis),trailing:IconButton(tooltip:'Повторить заказ',visualDensity:VisualDensity.compact,icon:const Icon(Icons.copy_outlined),onPressed:()async{Navigator.pop(dialogContext);final created=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(copyFrom:o)));if(created==true)await refresh();}),onTap:(){Navigator.pop(dialogContext);openOrderDetails(o);});
     }),
+    const Divider(),
+    Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('История общения · $totalMessages',style:const TextStyle(fontWeight:FontWeight.bold))),
+    if(recentMessages.isEmpty)const Text('Комментариев по заказам пока нет.'),
+    ...recentMessages.map((m){
+     final order=linked.where((o)=>o['id']==m['order_id']).firstOrNull;
+     final created=DateTime.tryParse((m['created_at']??'').toString());
+     return ListTile(contentPadding:EdgeInsets.zero,dense:true,leading:const Icon(Icons.chat_bubble_outline),title:Text((m['text']??'').toString(),maxLines:3,overflow:TextOverflow.ellipsis),subtitle:Text('Заказ №${order?['number']??'—'}${created==null?'':' · ${DateFormat('dd.MM.yyyy HH:mm').format(created)}'}',maxLines:1,overflow:TextOverflow.ellipsis),onTap:order==null?null:(){Navigator.pop(dialogContext);openOrderDetails(order);});
+    }),
+    if(clientMessages.length>recentMessages.length)Padding(padding:const EdgeInsets.only(bottom:6),child:Text('Показаны последние ${recentMessages.length} из $totalMessages комментариев.',style:Theme.of(context).textTheme.bodySmall)),
     const Divider(),
     Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('История операций · ${history.length}',style:const TextStyle(fontWeight:FontWeight.bold))),
     if(history.isEmpty)const Text('Связанных финансовых операций пока нет.'),
