@@ -52,6 +52,57 @@ double accrued(Map<String,Object?> r){
 }
 double debt(Map<String,Object?> r)=>(accrued(r)-val(r['advances_paid'])).clamp(0,double.infinity);
 
+
+class MZRavenling extends StatelessWidget {
+ final double size;
+ final bool sleepy;
+ const MZRavenling({super.key,this.size=104,this.sleepy=false});
+ @override Widget build(BuildContext context)=>SizedBox(width:size,height:size,child:CustomPaint(painter:_MZRavenPainter(sleepy)));
+}
+class _MZRavenPainter extends CustomPainter {
+ final bool sleepy;
+ _MZRavenPainter(this.sleepy);
+ @override void paint(Canvas canvas,Size size){
+  final sx=size.width/120, sy=size.height/120;
+  canvas.save();canvas.scale(sx,sy);
+  final black=Paint()..color=const Color(0xff17191b);
+  final feather=Paint()..color=const Color(0xff292c2e);
+  final gold=Paint()..color=const Color(0xffffc84a);
+  final white=Paint()..color=const Color(0xfffff8df);
+  final beak=Paint()..color=const Color(0xffd99a45);
+  final foot=Paint()..color=const Color(0xffb77a38)..strokeWidth=4..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+  // Пушистый силуэт и хохолок
+  canvas.drawOval(const Rect.fromLTRB(19,31,101,105),black);
+  final crest=Path()..moveTo(37,39)..quadraticBezierTo(23,18,42,24)..quadraticBezierTo(47,12,57,29)..quadraticBezierTo(69,12,77,30)..quadraticBezierTo(91,22,86,43)..close();
+  canvas.drawPath(crest,black);
+  canvas.drawCircle(const Offset(27,58),9,feather);canvas.drawCircle(const Offset(94,57),8,feather);
+  // Крылышко
+  final wing=Path()..moveTo(26,69)..quadraticBezierTo(43,54,62,70)..quadraticBezierTo(57,91,36,94)..quadraticBezierTo(23,88,26,69);
+  canvas.drawPath(wing,feather);
+  // Большой выразительный глаз
+  if(sleepy){
+   final p=Paint()..color=const Color(0xffffd36a)..strokeWidth=5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+   canvas.drawArc(const Rect.fromLTRB(56,48,88,73),3.45,2.1,false,p);
+  } else {
+   canvas.drawCircle(const Offset(72,59),17,white);
+   canvas.drawCircle(const Offset(75,60),11,gold);
+   canvas.drawCircle(const Offset(78,60),6,black);
+   canvas.drawCircle(const Offset(71,53),3,white);
+  }
+  // Клюв
+  final bp=Path()..moveTo(92,69)..lineTo(115,76)..lineTo(93,84)..close();canvas.drawPath(bp,beak);
+  // Лапки
+  canvas.drawLine(const Offset(53,99),const Offset(50,108),foot);
+  canvas.drawLine(const Offset(50,108),const Offset(42,111),foot);
+  canvas.drawLine(const Offset(50,108),const Offset(57,112),foot);
+  canvas.drawLine(const Offset(76,99),const Offset(79,108),foot);
+  canvas.drawLine(const Offset(79,108),const Offset(71,112),foot);
+  canvas.drawLine(const Offset(79,108),const Offset(87,111),foot);
+  canvas.restore();
+ }
+ @override bool shouldRepaint(covariant _MZRavenPainter old)=>old.sleepy!=sleepy;
+}
+
 void main()=>runApp(const MZApp());
 class MZApp extends StatefulWidget{const MZApp({super.key});@override State<MZApp> createState()=>_MZAppState();}
 class MZThemePreset {
@@ -272,14 +323,14 @@ class _MZHomeState extends State<MZHome>{
     Padding(padding:const EdgeInsets.fromLTRB(12,14,12,8),child:SizedBox(width:double.infinity,height:48,child:FilledButton.icon(onPressed:()=>editOrder(),icon:const Icon(Icons.add),label:const Text('Новый заказ')))),
     Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:Text(orderFilter==0?'Заказы в работе':'Выполненные заказы',style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
     Expanded(child:visible.isEmpty
-     ? Center(child:Text(orderFilter==0?'Нет заказов в работе':'Нет выполненных заказов'))
+     ? Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const MZRavenling(size:116,sleepy:true),const SizedBox(height:8),Text(orderFilter==0?'Пока тихо. Заказов нет':'Воронёнок отдыхает — всё выполнено',style:Theme.of(context).textTheme.bodyLarge),const SizedBox(height:4),Text('NULLb!rd · MZ',style:Theme.of(context).textTheme.bodySmall?.copyWith(letterSpacing:1.2))]))
      : ListView.builder(
       padding:const EdgeInsets.fromLTRB(12,0,12,12),itemCount:visible.length,
       itemBuilder:(context,index){
        final r=visible[index];final st=(r['status']??'work').toString();final done=st=='done';final color=done?const Color(0xff31c48d):st=='cancelled'?Colors.red:st=='created'?Colors.blueGrey:st=='unprocessed'?Colors.orange:const Color(0xff329cf5);
        return Card(child:ListTile(
         contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
-        leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?Icon(Icons.home_work_outlined,color:Theme.of(context).colorScheme.primary):null),
+        leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?const MZRavenling(size:48):null),
         title:Row(children:[Expanded(child:Text('№${r['number']??''}',maxLines:1,overflow:TextOverflow.ellipsis)),if((cardVisibility['status']??true)&&MediaQuery.sizeOf(context).width<390)Padding(padding:const EdgeInsets.only(left:6),child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе',style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w600))))]),subtitle:Text([if(cardVisibility['customer']??true) '${r['customer']??'Без заказчика'}',if(cardVisibility['address']??true) if((r['address']??'').toString().isNotEmpty) '${r['address']}',if(cardVisibility['accepted']??true) '${r['accepted']??''}',if(cardVisibility['note']??false) if((r['note']??'').toString().isNotEmpty) '${r['note']}'].join(' · '),maxLines:3,overflow:TextOverflow.ellipsis),isThreeLine:true,
         trailing:MediaQuery.sizeOf(context).width<390?IconButton(tooltip:'Открыть заказ',visualDensity:VisualDensity.compact,onPressed:()=>openOrderDetails(r),icon:const Icon(Icons.chevron_right,size:21)):Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
          if(cardVisibility['status']??true) Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе',style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w600))),
