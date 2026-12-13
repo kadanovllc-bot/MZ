@@ -960,7 +960,6 @@ class _MZKanbanBoardState extends State<MZKanbanBoard>{
   if(mounted)setState(()=>moving=false);
  }
  Widget orderCard(Map<String,Object?> order){
-  final status=(order['status']??'work').toString();
   return Draggable<Map<String,Object?>>(
    data:order,
    feedback:Material(color:Colors.transparent,child:SizedBox(width:250,child:Card(elevation:8,child:Padding(padding:const EdgeInsets.all(14),child:Text('№${order['number']??''} · ${order['customer']??'Без заказчика'}',maxLines:2))))),
@@ -969,7 +968,6 @@ class _MZKanbanBoardState extends State<MZKanbanBoard>{
   );
  }
  Widget _card(Map<String,Object?> order){
-  final status=(order['status']??'work').toString();
   return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>widget.onOpen(order),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(children:[Expanded(child:Text('№${order['number']??'—'}',style:const TextStyle(fontWeight:FontWeight.bold))),Icon(Icons.open_in_new,size:15,color:Theme.of(context).colorScheme.primary)]),
    const SizedBox(height:6),Text((order['customer']??'Без заказчика').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
