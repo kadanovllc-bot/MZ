@@ -477,7 +477,6 @@ class _MZHomeState extends State<MZHome>{
   );
  }
 }
-}
 
 
 class MZWorkspaceBuilder extends StatefulWidget {
