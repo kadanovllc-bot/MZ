@@ -106,20 +106,27 @@ class _MZHomeState extends State<MZHome>{
    final visible=orders.where((r)=>orderFilter==0?['created','unprocessed','work'].contains(r['status']??'work'):r['status']=='done').toList();
    Widget statusCard(String title,int count,IconData icon,Color color,int filter){
     final selected=orderFilter==filter;
-    return Expanded(child:InkWell(
-     borderRadius:BorderRadius.circular(20),
+    return Expanded(child:Material(color:Colors.transparent,child:InkWell(
+     borderRadius:BorderRadius.circular(16),
      onTap:()=>setState(()=>orderFilter=filter),
      child:Container(
-      padding:const EdgeInsets.all(16),
-      decoration:BoxDecoration(color:color.withOpacity(selected ? .22 : .11),borderRadius:BorderRadius.circular(20),border:Border.all(color:selected?color:color.withOpacity(.18),width:selected?1.5:1)),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       Icon(icon,color:color,size:28),const SizedBox(height:12),
-       Text(title,style:const TextStyle(fontWeight:FontWeight.w600)),
-       Text('$count',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.bold,color:color)),
-       Text('заказов',style:Theme.of(context).textTheme.bodySmall),
+      height:76,
+      padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
+      decoration:BoxDecoration(color:color.withOpacity(selected ? .18 : .07),borderRadius:BorderRadius.circular(16),border:Border.all(color:selected?color:color.withOpacity(.18),width:selected?1.5:1)),
+      child:Row(children:[
+       Container(width:38,height:38,decoration:BoxDecoration(color:color.withOpacity(.14),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:color,size:21)),
+       const SizedBox(width:10),
+       Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:13),maxLines:1,overflow:TextOverflow.ellipsis),
+        Row(crossAxisAlignment:CrossAxisAlignment.baseline,textBaseline:TextBaseline.alphabetic,children:[
+         Text('$count',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold,color:color)),
+         const SizedBox(width:5),Text('заказов',style:Theme.of(context).textTheme.bodySmall),
+        ]),
+       ])),
+       Icon(Icons.chevron_right,color:color,size:20),
       ]),
      ),
-    ));
+    )));
    }
    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[
