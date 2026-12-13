@@ -311,6 +311,23 @@ class _MZHomeState extends State<MZHome>{
     }).toList())
   ]))]));
  }
+ Future<void> openClientDetails(Map<String,Object?> client)async{
+  final id=client['id'];
+  final linked=orders.where((o)=>o['client_id']==id).toList();
+  await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
+   title:Text((client['name']??'Клиент').toString()),
+   content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440,maxHeight:520),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+    if((client['phone']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.phone_outlined),title:Text(client['phone'].toString())),
+    if((client['address']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.location_on_outlined),title:Text(client['address'].toString())),
+    if((client['note']??'').toString().isNotEmpty)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.notes_outlined),title:Text(client['note'].toString())),
+    const Divider(),
+    Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('Заказы · ${linked.length}',style:const TextStyle(fontWeight:FontWeight.bold))),
+    if(linked.isEmpty)const Text('У клиента пока нет связанных заказов.'),
+    ...linked.map((o)=>ListTile(contentPadding:EdgeInsets.zero,title:Text('№${o['number']??'—'} · ${o['customer']??''}',maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text((o['status']??'').toString()),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(dialogContext);openOrderDetails(o);})),
+   ]))),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('Закрыть')),FilledButton.icon(onPressed:(){Navigator.pop(dialogContext);editClient(client);},icon:const Icon(Icons.edit_outlined),label:const Text('Изменить'))],
+  ));
+ }
  Widget clientsPage(){
   String query='';
   return StatefulBuilder(builder:(context,setLocal)=>LayoutBuilder(builder:(context,constraints){
@@ -329,7 +346,7 @@ class _MZHomeState extends State<MZHome>{
      final id=e['id'];
      final count=orders.where((r)=>r['client_id']==id).length;
      final phone=(e['phone']??'').toString(),address=(e['address']??'').toString();
-     return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>editClient(e),child:Padding(padding:EdgeInsets.symmetric(horizontal:compact?10:14,vertical:compact?10:12),child:Row(children:[
+     return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>openClientDetails(e),child:Padding(padding:EdgeInsets.symmetric(horizontal:compact?10:14,vertical:compact?10:12),child:Row(children:[
       CircleAvatar(radius:compact?18:21,child:const Icon(Icons.person_outline)),const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        Text((e['name']??'Без имени').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w600)),
