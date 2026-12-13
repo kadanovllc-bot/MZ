@@ -965,6 +965,17 @@ class _OrderDetailsState extends State<OrderDetails> {
   return ordered;
  }
  Future<void> editAmount(String field,String title)async{final controller=TextEditingController();final current=val(currentOrder[field]);final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Новое значение',helperText:'Сейчас: ${money(current)} · оставьте пустым, чтобы не менять',suffixText:'₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))]));final entered=controller.text.trim();final n=parse(entered);controller.dispose();if(ok!=true||entered.isEmpty||n<0)return;final old=val(currentOrder[field]);final db=await openMZDatabase();await db.update('orders',{field:n},where:'id=?',whereArgs:[orderId]);if(field=='advances_paid'&&n!=old){await db.insert('financial_transactions',{'order_id':orderId,'type':n>old?'payment':'expense','date':dateFormat.format(DateTime.now()),'amount':(n-old).abs(),'note':'Корректировка суммы в карточке заказа'});}await load();}
+ Future<void> closeOrder()async{
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   title:const Text('Завершить заказ?'),
+   content:Text('Заказ №${currentOrder['number']??'—'} будет переведён в статус «Выполнен».'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Завершить'))],
+  ));
+  if(yes!=true)return;
+  final db=await openMZDatabase();
+  await db.update('orders',{'status':'done','completed':dateFormat.format(DateTime.now())},where:'id=?',whereArgs:[orderId]);
+  await load();
+ }
  Future<void> addPayment()async{final controller=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Добавить оплату'),content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),onTap:(){controller.selection=TextSelection(baseOffset:0,extentOffset:controller.text.length);},decoration:const InputDecoration(labelText:'Сумма, ₽')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Добавить'))]));final n=parse(controller.text);controller.dispose();if(ok!=true||n<=0)return;final db=await openMZDatabase();await db.update('orders',{'advances_paid':val(currentOrder['advances_paid'])+n},where:'id=?',whereArgs:[orderId]);await db.insert('financial_transactions',{'order_id':orderId,'type':'payment','date':dateFormat.format(DateTime.now()),'amount':n,'note':'Оплата из карточки заказа'});await load();}
  Future<void> addFiles()async{
   final picked=await FilePicker.platform.pickFiles(allowMultiple:true,withData:true,type:FileType.any);
@@ -1023,7 +1034,7 @@ class _OrderDetailsState extends State<OrderDetails> {
  }
  Future<void> sendMessage()async{final text=message.text.trim();if(text.isEmpty)return;final db=await openMZDatabase();await db.insert('order_messages',{'order_id':orderId,'text':text,'created_at':DateTime.now().toIso8601String()});message.clear();await load();}
  @override Widget build(BuildContext context)=>DefaultTabController(length:3,child:Scaffold(
-  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),actions:[IconButton(tooltip:'Редактировать заказ',onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)await load();},icon:const Icon(Icons.edit_outlined))],bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Комментарии')])),
+  appBar:AppBar(title:Text('Заказ №${widget.order['number']}'),actions:[if((currentOrder['status']??'work')!='done'&&(currentOrder['status']??'work')!='cancelled')IconButton(tooltip:'Быстро закрыть заказ',onPressed:closeOrder,icon:const Icon(Icons.check_circle_outline)),IconButton(tooltip:'Редактировать заказ',onPressed:()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>OrderForm(order:currentOrder)));if(ok==true&&mounted)await load();},icon:const Icon(Icons.edit_outlined))],bottom:const TabBar(tabs:[Tab(text:'Заказ'),Tab(text:'Файлы'),Tab(text:'Комментарии')])),
   body:TabBarView(children:[
    ListView(padding:const EdgeInsets.all(16),children:[
     if(currentOrder['cover']!=null)ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.memory(currentOrder['cover'] as Uint8List,height:170,width:double.infinity,fit:BoxFit.cover)),
