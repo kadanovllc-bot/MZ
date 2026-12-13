@@ -311,48 +311,39 @@ class _MZHomeState extends State<MZHome>{
     }).toList())
   ]))]));
  }
- Widget clientsPage(){return StatefulBuilder(builder:(context,setLocal){return LayoutBuilder(builder:(context,constraints){final compact=constraints.maxWidth<390;String query='';return _ClientDirectoryView(clients:clients,orders:orders,compact:compact,onAdd:()=>editClient(),onEdit:editClient,onDelete:deleteClient);});});}
-  class _ClientDirectoryView extends StatefulWidget{
- final List<Map<String,Object?>> clients,orders;
- final bool compact;
- final VoidCallback onAdd;
- final Future<void> Function(Map<String,Object?>) onEdit,onDelete;
- const _ClientDirectoryView({required this.clients,required this.orders,required this.compact,required this.onAdd,required this.onEdit,required this.onDelete});
- @override State<_ClientDirectoryView> createState()=>_ClientDirectoryViewState();
+ Widget clientsPage(){
+  String query='';
+  return StatefulBuilder(builder:(context,setLocal)=>LayoutBuilder(builder:(context,constraints){
+   final compact=constraints.maxWidth<390;
+   final q=query.trim().toLowerCase();
+   final visible=clients.where((e)=>['name','phone','address','note'].any((k)=>(e[k]??'').toString().toLowerCase().contains(q))).toList();
+   return ListView(padding:EdgeInsets.all(compact?10:14),children:[
+    Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1),label:Text(compact?'Добавить':'Добавить клиента'))]),
+    const SizedBox(height:10),
+    TextField(onChanged:(v)=>setLocal(()=>query=v),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Поиск по имени, телефону или адресу',suffixIcon:q.isEmpty?null:IconButton(onPressed:()=>setLocal(()=>query=''),icon:const Icon(Icons.close)),border:const OutlineInputBorder())),
+    const SizedBox(height:8),
+    if(clients.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),child:Text(q.isEmpty?'Всего клиентов: ${clients.length}':'Найдено: ${visible.length}',style:Theme.of(context).textTheme.bodySmall)),
+    if(clients.isEmpty)const Card(child:ListTile(leading:Icon(Icons.people_outline),title:Text('Клиентов пока нет'),subtitle:Text('Добавьте клиента, чтобы выбирать его при создании заказа.'))),
+    if(clients.isNotEmpty&&visible.isEmpty)const Card(child:ListTile(leading:Icon(Icons.search_off),title:Text('Ничего не найдено'),subtitle:Text('Попробуйте изменить поисковый запрос.'))),
+    ...visible.map((e){
+     final id=e['id'];
+     final count=orders.where((r)=>r['client_id']==id||(r['customer']??'').toString().toLowerCase()==(e['name']??'').toString().toLowerCase()).length;
+     final phone=(e['phone']??'').toString(),address=(e['address']??'').toString();
+     return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>editClient(e),child:Padding(padding:EdgeInsets.symmetric(horizontal:compact?10:14,vertical:compact?10:12),child:Row(children:[
+      CircleAvatar(radius:compact?18:21,child:const Icon(Icons.person_outline)),const SizedBox(width:10),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text((e['name']??'Без имени').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w600)),
+       if(phone.isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(phone,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+       if(address.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(address,maxLines:compact?1:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+       Padding(padding:const EdgeInsets.only(top:4),child:Text('$count заказ(ов)',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w600))),
+      ])),
+      PopupMenuButton<String>(tooltip:'Действия с клиентом',onSelected:(v){if(v=='edit')editClient(e);if(v=='delete')deleteClient(e);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))])
+     ]))));
+    })
+   ]);
+  }));
 }
-class _ClientDirectoryViewState extends State<_ClientDirectoryView>{
- final search=TextEditingController();
- @override void dispose(){search.dispose();super.dispose();}
- @override Widget build(BuildContext context){
-  final q=search.text.trim().toLowerCase();
-  final visible=widget.clients.where((e)=>['name','phone','address','note'].any((k)=>(e[k]??'').toString().toLowerCase().contains(q))).toList();
-  return ListView(padding:EdgeInsets.all(widget.compact?10:14),children:[
-   Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.person_add_alt_1),label:Text(widget.compact?'Добавить':'Добавить клиента'))]),
-   const SizedBox(height:10),
-   TextField(controller:search,onChanged:(_)=>setState((){}),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Поиск по имени, телефону или адресу',suffixIcon:search.text.isEmpty?null:IconButton(onPressed:(){search.clear();setState((){});},icon:const Icon(Icons.close)),border:const OutlineInputBorder())),
-   const SizedBox(height:8),
-   if(widget.clients.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),child:Text(q.isEmpty?'Всего клиентов: ${widget.clients.length}':'Найдено: ${visible.length}',style:Theme.of(context).textTheme.bodySmall)),
-   if(widget.clients.isEmpty)const Card(child:ListTile(leading:Icon(Icons.people_outline),title:Text('Клиентов пока нет'),subtitle:Text('Добавьте клиента, чтобы выбирать его при создании заказа.'))),
-   if(widget.clients.isNotEmpty&&visible.isEmpty)const Card(child:ListTile(leading:Icon(Icons.search_off),title:Text('Ничего не найдено'),subtitle:Text('Попробуйте изменить поисковый запрос.'))),
-   ...visible.map((e){
-    final id=e['id'];
-    final count=widget.orders.where((r)=>r['client_id']==id||(r['customer']??'').toString().toLowerCase()==(e['name']??'').toString().toLowerCase()).length;
-    final phone=(e['phone']??'').toString(),address=(e['address']??'').toString();
-    return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>widget.onEdit(e),child:Padding(padding:EdgeInsets.symmetric(horizontal:widget.compact?10:14,vertical:widget.compact?10:12),child:Row(children:[
-     CircleAvatar(radius:widget.compact?18:21,child:const Icon(Icons.person_outline)),const SizedBox(width:10),
-     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text((e['name']??'Без имени').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w600)),
-      if(phone.isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(phone,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
-      if(address.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(address,maxLines:widget.compact?1:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
-      Padding(padding:const EdgeInsets.only(top:4),child:Text('$count заказ(ов)',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w600))),
-     ])),
-     PopupMenuButton<String>(tooltip:'Действия с клиентом',onSelected:(v){if(v=='edit')widget.onEdit(e);if(v=='delete')widget.onDelete(e);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))])
-    ]))));
-   })
-  ]);
- }
-}
-Widget profilePage(){
+  Widget profilePage(){
    final prefsFuture=SharedPreferences.getInstance();
     const colors=[0xffd936a8,0xff892c80,0xff7d2475,0xff651f62];
   return ListView(padding:const EdgeInsets.all(14),children:[Text('Профиль',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(leading:CircleAvatar(child:Icon(Icons.person)),title:Text('Профиль MZ'),subtitle:Text('Настройки приложения'))),
