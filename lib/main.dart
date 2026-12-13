@@ -223,7 +223,34 @@ class _MZHomeState extends State<MZHome>{
   return DefaultTabController(length:3,child:Column(children:[const TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:[Tab(text:'Баланс'),Tab(text:'Долги'),Tab(text:'История')]),Expanded(child:TabBarView(children:[
    ListView(padding:const EdgeInsets.all(14),children:[if(financeWidgets['balance']??true)...[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Общий баланс'),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange)],if(financeWidgets['accruals']??true)...[cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange)],if(financeWidgets['receivables']??true)Card(child:ListTile(title:const Text('Задолженность заказчиков'),trailing:Text(money(debtors.fold<double>(0,(s,r)=>s+debt(r))))))]),
    ListView(padding:const EdgeInsets.all(12),children:!(financeWidgets['receivables']??true)?[const Center(child:Text('Блок скрыт в конструкторе'))]:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()),
-   ListView(padding:const EdgeInsets.all(12),children:!(financeWidgets['transactions']??true)?[const Center(child:Text('Блок скрыт в конструкторе'))]:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){final inc=r['type']=='payment';final related=orders.where((o)=>o['id']==r['order_id']).toList();return Card(child:ListTile(leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:Row(mainAxisSize:MainAxisSize.min,children:[ConstrainedBox(constraints:const BoxConstraints(maxWidth:90),child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12))),PopupMenuButton<String>(tooltip:'Действия',onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))])]));}).toList())
+    ListView(padding:const EdgeInsets.all(12),children:!(financeWidgets['transactions']??true)?[const Center(child:Text('Блок скрыт в конструкторе'))]:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){
+      final inc=r['type']=='payment';
+      final related=orders.where((o)=>o['id']==r['order_id']).toList();
+      return Card(
+        child:ListTile(
+          leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),
+          title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),
+          subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),
+          trailing:Row(
+            mainAxisSize:MainAxisSize.min,
+            children:[
+              ConstrainedBox(
+                constraints:const BoxConstraints(maxWidth:90),
+                child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12)),
+              ),
+              PopupMenuButton<String>(
+                tooltip:'Действия',
+                onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},
+                itemBuilder:(c)=>const[
+                  PopupMenuItem(value:'edit',child:Text('Изменить')),
+                  PopupMenuItem(value:'delete',child:Text('Удалить')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }).toList())
   ]))]));
  }
  Widget clientsPage(){return LayoutBuilder(builder:(context,constraints){final compact=constraints.maxWidth<390;return ListView(padding:EdgeInsets.all(compact?10:14),children:[Row(children:[Expanded(child:Text('Клиенты',style:Theme.of(context).textTheme.headlineMedium)),FilledButton.icon(onPressed:()=>editClient(),icon:const Icon(Icons.person_add_alt_1),label:Text(compact?'Добавить':'Добавить клиента'))]),const SizedBox(height:8),if(clients.isEmpty)const Card(child:ListTile(leading:Icon(Icons.people_outline),title:Text('Клиентов пока нет'),subtitle:Text('Добавьте клиента, чтобы выбирать его при создании заказа.'))),...clients.map((e){final count=orders.where((r)=>(r['customer']??'').toString().toLowerCase()==(e['name']??'').toString().toLowerCase()).length;final phone=(e['phone']??'').toString();final address=(e['address']??'').toString();return Card(child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>editClient(e),child:Padding(padding:EdgeInsets.symmetric(horizontal:compact?10:14,vertical:compact?10:12),child:Row(children:[CircleAvatar(radius:compact?18:21,child:const Icon(Icons.person_outline)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((e['name']??'Без имени').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w600)),if(phone.isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(phone,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),if(address.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(address,maxLines:compact?1:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),Padding(padding:const EdgeInsets.only(top:4),child:Text('$count заказ(ов)',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w600)))])),IconButton(visualDensity:VisualDensity.compact,tooltip:'Изменить клиента',onPressed:()=>editClient(e),icon:const Icon(Icons.edit_outlined))]))));})]);});}
