@@ -496,7 +496,7 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
    children:[
     const Text('Блоки карточки',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Меняйте порядок блоков и скрывайте те, которые сейчас не нужны.')),
-    ...blocks.asMap().entries.map((entry){final index=entry.key;final row=entry.value;return Card(child:ListTile(leading:const Icon(Icons.drag_handle),title:Text((row['label']??'').toString()),trailing:Wrap(spacing:0,children:[IconButton(tooltip:'Выше',onPressed:index==0?null:()=>moveBlock(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),IconButton(tooltip:'Ниже',onPressed:index==blocks.length-1?null:()=>moveBlock(index,1),icon:const Icon(Icons.arrow_downward,size:18)),Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v)),IconButton(tooltip:'Удалить блок',onPressed:()=>removeBlock(row),icon:const Icon(Icons.delete_outline))])));}),
+    ...blocks.asMap().entries.map((entry){final index=entry.key;final row=entry.value;return Card(child:ListTile(leading:const Icon(Icons.drag_handle),title:Text((row['label']??'').toString()),trailing:MediaQuery.sizeOf(context).width<430?Row(mainAxisSize:MainAxisSize.min,children:[Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v)),PopupMenuButton<String>(tooltip:'Действия с блоком',onSelected:(v){if(v=='up')moveBlock(index,-1);if(v=='down')moveBlock(index,1);if(v=='delete')removeBlock(row);},itemBuilder:(c)=>[PopupMenuItem(value:'up',enabled:index>0,child:const Text('Переместить выше')),PopupMenuItem(value:'down',enabled:index<blocks.length-1,child:const Text('Переместить ниже')),const PopupMenuItem(value:'delete',child:Text('Удалить'))])]):Wrap(spacing:0,children:[IconButton(tooltip:'Выше',onPressed:index==0?null:()=>moveBlock(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),IconButton(tooltip:'Ниже',onPressed:index==blocks.length-1?null:()=>moveBlock(index,1),icon:const Icon(Icons.arrow_downward,size:18)),Switch(value:(row['visible'] as int? ?? 1)==1,onChanged:(v)=>toggleBlock(row,v)),IconButton(tooltip:'Удалить блок',onPressed:()=>removeBlock(row),icon:const Icon(Icons.delete_outline))])));}),
     const Divider(height:28),
     const Text('Стандартные поля заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Настройка системных полей: названия, видимость и обязательность. Финансовые поля остаются связанными с расчётами.')),
@@ -523,16 +523,23 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
       leading:const Icon(Icons.drag_handle),
       title:Text((row['label']??'').toString()),
       subtitle:Text(type=='number'?'Число':type=='date'?'Дата':'Текст'),
-      trailing:Wrap(
-       spacing:0,
-       children:[
+      trailing:MediaQuery.sizeOf(context).width<430
+       ?Row(mainAxisSize:MainAxisSize.min,children:[
+        Switch(value:visible,onChanged:(value)=>toggle(row,value)),
+        PopupMenuButton<String>(tooltip:'Действия с полем',onSelected:(v){if(v=='up')move(index,-1);if(v=='down')move(index,1);if(v=='edit')edit(row);if(v=='delete')remove(row);},itemBuilder:(c)=>[
+         PopupMenuItem(value:'up',enabled:index>0,child:const Text('Переместить выше')),
+         PopupMenuItem(value:'down',enabled:index<fields.length-1,child:const Text('Переместить ниже')),
+         const PopupMenuItem(value:'edit',child:Text('Изменить')),
+         const PopupMenuItem(value:'delete',child:Text('Удалить')),
+        ]),
+       ])
+       :Wrap(spacing:0,children:[
         IconButton(tooltip:'Выше',onPressed:index==0?null:()=>move(index,-1),icon:const Icon(Icons.arrow_upward,size:18)),
         IconButton(tooltip:'Ниже',onPressed:index==fields.length-1?null:()=>move(index,1),icon:const Icon(Icons.arrow_downward,size:18)),
         Switch(value:visible,onChanged:(value)=>toggle(row,value)),
         IconButton(tooltip:'Изменить',onPressed:()=>edit(row),icon:const Icon(Icons.edit_outlined)),
         IconButton(tooltip:'Удалить',onPressed:()=>remove(row),icon:const Icon(Icons.delete_outline)),
-       ],
-      ),
+       ]),
      ));
     }),
     const SizedBox(height:12),
