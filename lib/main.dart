@@ -417,59 +417,66 @@ class _MZHomeState extends State<MZHome>{
  Widget _navItem(int index,IconData icon,String label){
   final selected=tab==index;
   final accent=Color(widget.accent);
+  final navScale=widget.scale.clamp(.85,1.0).toDouble();
   return Expanded(child:InkWell(
-   borderRadius:BorderRadius.circular(28),
+   borderRadius:BorderRadius.circular(18),
    onTap:()=>setState(()=>tab=index),
-   child:Tooltip(message:label,child:AnimatedContainer(
-    duration:const Duration(milliseconds:220),
+   child:AnimatedContainer(
+    duration:const Duration(milliseconds:200),
     curve:Curves.easeOutCubic,
-    margin:EdgeInsets.symmetric(horizontal:2*widget.scale.clamp(.6,1.0).toDouble(),vertical:1*widget.scale.clamp(.6,1.0).toDouble()),
-    padding:EdgeInsets.symmetric(vertical:1*widget.scale.clamp(.6,1.0).toDouble(),horizontal:1*widget.scale.clamp(.6,1.0).toDouble()),
-    decoration:BoxDecoration(color:selected?accent.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(24)),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-     Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15*widget.scale.clamp(.6,1.0).toDouble()),
-     if(selected)...[
-      const SizedBox(height:2),
-      Text(label,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:7.5*widget.scale.clamp(.6,1.0).toDouble(),fontWeight:FontWeight.w700,color:accent)),
-      const SizedBox(height:2),
-      Container(width:4,height:4,decoration:BoxDecoration(color:accent,shape:BoxShape.circle)),
-     ],
+    margin:EdgeInsets.symmetric(horizontal:2*navScale,vertical:2*navScale),
+    padding:EdgeInsets.symmetric(vertical:4*navScale,horizontal:1*navScale),
+    decoration:BoxDecoration(
+     color:selected?accent.withOpacity(.14):Colors.transparent,
+     borderRadius:BorderRadius.circular(16),
+    ),
+    child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+     Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.72),size:16*navScale),
+     SizedBox(height:3*navScale),
+     Text(label,maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,
+      style:TextStyle(fontSize:8*navScale,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.78))),
     ]),
-   )),
+   ),
   ));
  }
  @override Widget build(BuildContext context){
   final pages=[ordersPage(),reportsPage(),financePage(),clientsPage(),profilePage()];
   final accent=Color(widget.accent);
   final scheme=Theme.of(context).colorScheme;
+  final navScale=widget.scale.clamp(.85,1.0).toDouble();
   return Scaffold(
    appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==1||tab==2)IconButton(tooltip:'Настроить рабочую панель',onPressed:()=>openWorkspaceBuilder(tab==1?'reports':'finance'),icon:const Icon(Icons.dashboard_customize_outlined)),IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
-   bottomNavigationBar:SafeArea(top:false,child:Transform.translate(offset:Offset(0,-8*widget.scale.clamp(.6,1.0).toDouble()),child:Padding(
-    padding:EdgeInsets.fromLTRB(12*widget.scale.clamp(.6,1.0).toDouble(),4*widget.scale.clamp(.6,1.0).toDouble(),12*widget.scale.clamp(.6,1.0).toDouble(),2*widget.scale.clamp(.6,1.0).toDouble()),
-    child:Row(children:[
-     Expanded(child:Container(
-      height:46*widget.scale.clamp(.6,1.0).toDouble(),
-      padding:EdgeInsets.symmetric(horizontal:5*widget.scale.clamp(.6,1.0).toDouble(),vertical:3*widget.scale.clamp(.6,1.0).toDouble()),
-      decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(40),border:Border.all(color:scheme.outlineVariant.withOpacity(.55)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.18),blurRadius:18,offset:const Offset(0,7))]),
+   bottomNavigationBar:SafeArea(top:false,child:Padding(
+    padding:EdgeInsets.fromLTRB(12*navScale,5*navScale,12*navScale,3*navScale),
+    child:SizedBox(height:78*navScale,child:Stack(clipBehavior:Clip.none,alignment:Alignment.bottomCenter,children:[
+     Container(
+      height:58*navScale,
+      padding:EdgeInsets.fromLTRB(5*navScale,5*navScale,5*navScale,4*navScale),
+      decoration:BoxDecoration(
+       color:Theme.of(context).cardColor,
+       borderRadius:BorderRadius.circular(25*navScale),
+       border:Border.all(color:scheme.outlineVariant.withOpacity(.42)),
+       boxShadow:[BoxShadow(color:Colors.black.withOpacity(.16),blurRadius:16,offset:const Offset(0,5))],
+      ),
       child:Row(children:[
        _navItem(0,Icons.receipt_long_outlined,'Заказы'),
        _navItem(1,Icons.assessment_outlined,'Отчёты'),
        _navItem(2,Icons.account_balance_wallet_outlined,'Финансы'),
        _navItem(3,Icons.people_alt_outlined,'Клиенты'),
-        _navItem(4,Icons.person_outline,'Профиль'),
+       _navItem(4,Icons.person_outline,'Профиль'),
       ]),
+     ),
+     Positioned(right:5*navScale,top:0,child:Material(
+      color:accent,shape:const CircleBorder(),elevation:5,
+      child:InkWell(customBorder:const CircleBorder(),onTap:()=>editOrder(),
+       child:SizedBox(width:38*navScale,height:38*navScale,child:Icon(Icons.add,color:scheme.onPrimary,size:21*navScale))),
      )),
-     SizedBox(width:6*widget.scale.clamp(.6,1.0).toDouble()),
-     Material(color:accent,shape:const CircleBorder(),elevation:5,child:InkWell(
-      customBorder:const CircleBorder(),
-      onTap:()=>editOrder(),
-      child:SizedBox(width:40*widget.scale.clamp(.6,1.0).toDouble(),height:40*widget.scale.clamp(.6,1.0).toDouble(),child:Icon(Icons.add,color:scheme.onPrimary,size:22*widget.scale.clamp(.6,1.0).toDouble())),
-     )),
-    ]),
-   ))),
+    ])),
+   )),
   );
  }
+}
 }
 
 
