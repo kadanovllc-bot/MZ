@@ -19,14 +19,14 @@ double parse(String s)=>double.tryParse(s.replaceAll(' ','').replaceAll(',','.')
 
 Future<Database> openMZDatabase() async {
  final dbPath=path.join(await getDatabasesPath(),'mz.db');
- return openDatabase(dbPath,version:12,
+ return openDatabase(dbPath,version:13,
  onUpgrade:(db,oldVersion,newVersion)async{
   if(oldVersion<2)await db.execute("ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
   if(oldVersion<3){await db.execute("ALTER TABLE orders ADD COLUMN measurement_price REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN penalty REAL NOT NULL DEFAULT 0");}
   if(oldVersion<4)await db.execute("ALTER TABLE orders ADD COLUMN advances_paid REAL NOT NULL DEFAULT 0");
   if(oldVersion<5){await db.execute("ALTER TABLE orders ADD COLUMN calculation_type TEXT NOT NULL DEFAULT 'area'");await db.execute("ALTER TABLE orders ADD COLUMN fixed_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN contract_amount REAL NOT NULL DEFAULT 0");await db.execute("ALTER TABLE orders ADD COLUMN percent_rate REAL NOT NULL DEFAULT 0");}
   if(oldVersion<6)await db.execute('CREATE TABLE IF NOT EXISTS financial_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER,type TEXT NOT NULL,date TEXT NOT NULL,amount REAL NOT NULL,note TEXT)');
-  if(oldVersion<7){await db.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'work'");await db.execute('CREATE TABLE IF NOT EXISTS order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');await db.execute('CREATE TABLE IF NOT EXISTS order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');}
+  if(oldVersion<7){await db.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'created'");await db.execute('CREATE TABLE IF NOT EXISTS order_files(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,name TEXT NOT NULL,mime TEXT,size INTEGER NOT NULL,data BLOB NOT NULL,added_at TEXT NOT NULL)');await db.execute('CREATE TABLE IF NOT EXISTS order_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)');}
    if(oldVersion<8){await db.execute('ALTER TABLE orders ADD COLUMN cover BLOB');await db.execute("ALTER TABLE orders ADD COLUMN cover_name TEXT NOT NULL DEFAULT ''");}
   if(oldVersion<9){await db.execute("CREATE TABLE clients(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',address TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '')");await db.execute("INSERT INTO clients(name) SELECT DISTINCT TRIM(customer) FROM orders WHERE TRIM(customer)<>''");}
   if(oldVersion<10){await db.execute('ALTER TABLE orders ADD COLUMN client_id INTEGER');await db.execute("UPDATE orders SET client_id=(SELECT id FROM clients WHERE clients.name=orders.customer COLLATE NOCASE LIMIT 1) WHERE TRIM(customer)<>''");}
@@ -99,9 +99,9 @@ class _MZHomeState extends State<MZHome>{
  }
  Widget cardMetric(String title,double amount,IconData icon,{Color color=const Color(0xff168df5)})=>Card(child:ListTile(leading:CircleAvatar(backgroundColor:color.withOpacity(.16),child:Icon(icon,color:color)),title:Text(title),subtitle:Text(money(amount),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold))));
  Widget ordersPage(){
-   final working=orders.where((r)=>(r['status']??'work')=='work').length;
+   final working=orders.where((r)=>['created','unprocessed','work'].contains(r['status']??'work')).length;
    final completed=orders.where((r)=>r['status']=='done').length;
-   final visible=orders.where((r)=>orderFilter==0?(r['status']??'work')=='work':r['status']=='done').toList();
+   final visible=orders.where((r)=>orderFilter==0?['created','unprocessed','work'].contains(r['status']??'work'):r['status']=='done').toList();
    Widget statusCard(String title,int count,IconData icon,Color color,int filter){
     final selected=orderFilter==filter;
     return Expanded(child:InkWell(
@@ -135,13 +135,13 @@ class _MZHomeState extends State<MZHome>{
      : ListView.builder(
       padding:const EdgeInsets.fromLTRB(12,0,12,12),itemCount:visible.length,
       itemBuilder:(context,index){
-       final r=visible[index];final done=r['status']=='done';final color=done?const Color(0xff31c48d):const Color(0xff329cf5);
+       final r=visible[index];final st=(r['status']??'work').toString();final done=st=='done';final color=done?const Color(0xff31c48d):st=='cancelled'?Colors.red:st=='created'?Colors.blueGrey:st=='unprocessed'?Colors.orange:const Color(0xff329cf5);
        return Card(child:ListTile(
         contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
         leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?Icon(Icons.home_work_outlined,color:Theme.of(context).colorScheme.primary):null),
         title:Text('№${r['number']??''}'),subtitle:Text([if(cardVisibility['customer']??true) '${r['customer']??'Без заказчика'}',if(cardVisibility['address']??true) if((r['address']??'').toString().isNotEmpty) '${r['address']}',if(cardVisibility['accepted']??true) '${r['accepted']??''}',if(cardVisibility['note']??false) if((r['note']??'').toString().isNotEmpty) '${r['note']}'].join(' · '),maxLines:3,overflow:TextOverflow.ellipsis),isThreeLine:true,
         trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
-         if(cardVisibility['status']??true) Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text(done?'Выполнен':'В работе',style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w600))),
+         if(cardVisibility['status']??true) Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе',style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w600))),
          Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:'Изменить заказ',visualDensity:VisualDensity.compact,onPressed:()=>editOrder(r),icon:const Icon(Icons.edit_outlined,size:19)),const Icon(Icons.chevron_right,size:18)]),
         ]),
         onTap:()=>openOrderDetails(r),
@@ -151,6 +151,7 @@ class _MZHomeState extends State<MZHome>{
     ),
    ]);
   }
+  Widget _funnelStage(String title,int count,int total,Color color){final ratio=total==0?0.0:count/total;return Card(child:Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(title)),Text('$count из $total',style:TextStyle(fontWeight:FontWeight.bold,color:color))]),const SizedBox(height:7),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:ratio,minHeight:7,backgroundColor:color.withOpacity(.12),color:color))])));}
   Widget reportsPage(){
   final now=DateTime.now();final monthKey=DateFormat('yyyy-MM').format(now);
   final accruedTotal=orders.fold<double>(0,(s,r)=>s+accrued(r));
@@ -177,7 +178,7 @@ class _MZHomeState extends State<MZHome>{
    metric('Фактические поступления',incoming,Icons.account_balance,Colors.teal),
    metric('Выплачено',outgoing,Icons.north_east,Colors.deepOrange),
    metric('Чистый денежный поток',incoming-outgoing,Icons.swap_vert,Colors.cyan),
-   const SizedBox(height:12),Text('По месяцам',style:Theme.of(context).textTheme.titleLarge),
+   const SizedBox(height:12),Text('Воронка заказов',style:Theme.of(context).textTheme.titleLarge),_funnelStage('Создано',orders.length,orders.length,Colors.blueGrey),_funnelStage('Не обработано',orders.where((r)=>r['status']=='unprocessed').length,orders.length,Colors.orange),_funnelStage('В работе',orders.where((r)=>r['status']=='work').length,orders.length,Colors.blue),_funnelStage('Выполнено',orders.where((r)=>r['status']=='done').length,orders.length,Colors.green),_funnelStage('Отменено',orders.where((r)=>r['status']=='cancelled').length,orders.length,Colors.red),Card(child:ListTile(title:const Text('Конверсия в выполнение'),trailing:Text(orders.isEmpty?'—':'${(orders.where((r)=>r['status']=='done').length/orders.length*100).toStringAsFixed(1)}%',style:const TextStyle(fontWeight:FontWeight.bold)))),const SizedBox(height:12),Text('По месяцам',style:Theme.of(context).textTheme.titleLarge),
    if(monthly.isEmpty)const ListTile(title:Text('Нет данных по месяцам')),
    ...((monthly.entries.toList()..sort((a,b)=>b.key.compareTo(a.key))).map((e){final p=e.key.split('-');final title='${p[1]}.${p[0]}';return Card(child:ExpansionTile(title:Text(title),subtitle:Text('${e.value['orders']!.round()} заказов · начислено ${money((e.value['accrued'] as num?)?.toDouble()??0)}'),children:[ListTile(title:const Text('Получено'),trailing:Text(money((e.value['paid'] as num?)?.toDouble()??0))),ListTile(title:const Text('Долг'),trailing:Text(money((e.value['debt'] as num?)?.toDouble()??0)))]));})),
    const SizedBox(height:12),Text('По заказчикам',style:Theme.of(context).textTheme.titleLarge),
@@ -211,13 +212,13 @@ class _MZHomeState extends State<MZHome>{
    child:AnimatedContainer(
     duration:const Duration(milliseconds:220),
     curve:Curves.easeOutCubic,
-    margin:const EdgeInsets.symmetric(horizontal:2,vertical:1),
-    padding:const EdgeInsets.symmetric(vertical:1,horizontal:1),
+    margin:const EdgeInsets.symmetric(horizontal:2*widget.scale.clamp(.6,1.0).toDouble(),vertical:1*widget.scale.clamp(.6,1.0).toDouble()),
+    padding:const EdgeInsets.symmetric(vertical:1*widget.scale.clamp(.6,1.0).toDouble(),horizontal:1*widget.scale.clamp(.6,1.0).toDouble()),
     decoration:BoxDecoration(color:selected?accent.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(24)),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
-     Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15),
+     Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15*widget.scale.clamp(.6,1.0).toDouble()),
      const SizedBox(height:2),
-     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:7.5,fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68))),
+     Text(label,maxLines:1,overflow:TextOverflow.clip,style:TextStyle(fontSize:7.5*widget.scale.clamp(.6,1.0).toDouble(),fontWeight:selected?FontWeight.w700:FontWeight.w500,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68))),
      const SizedBox(height:2),
      Container(width:4,height:4,decoration:BoxDecoration(color:selected?accent:Colors.transparent,shape:BoxShape.circle)),
     ]),
@@ -231,12 +232,12 @@ class _MZHomeState extends State<MZHome>{
   return Scaffold(
    appBar:AppBar(title:Text(const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
-   bottomNavigationBar:SafeArea(top:false,child:Padding(
-    padding:const EdgeInsets.fromLTRB(12,6,12,8),
+   bottomNavigationBar:SafeArea(top:false,child:Transform.translate(offset:Offset(0,-8*widget.scale.clamp(.6,1.0).toDouble()),child:Padding(
+    padding:EdgeInsets.fromLTRB(12*widget.scale.clamp(.6,1.0).toDouble(),4*widget.scale.clamp(.6,1.0).toDouble(),12*widget.scale.clamp(.6,1.0).toDouble(),2*widget.scale.clamp(.6,1.0).toDouble()),
     child:Row(children:[
      Expanded(child:Container(
-      height:46,
-      padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),
+      height:46*widget.scale.clamp(.6,1.0).toDouble(),
+      padding:EdgeInsets.symmetric(horizontal:5*widget.scale.clamp(.6,1.0).toDouble(),vertical:3*widget.scale.clamp(.6,1.0).toDouble()),
       decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(40),border:Border.all(color:scheme.outlineVariant.withOpacity(.55)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.18),blurRadius:18,offset:const Offset(0,7))]),
       child:Row(children:[
        _navItem(0,Icons.receipt_long_outlined,'Заказы'),
@@ -246,14 +247,14 @@ class _MZHomeState extends State<MZHome>{
         _navItem(4,Icons.person_outline,'Профиль'),
       ]),
      )),
-     const SizedBox(width:6),
+     SizedBox(width:6*widget.scale.clamp(.6,1.0).toDouble()),
      Material(color:accent,shape:const CircleBorder(),elevation:5,child:InkWell(
       customBorder:const CircleBorder(),
       onTap:()=>editOrder(),
-      child:SizedBox(width:40,height:40,child:Icon(Icons.add,color:scheme.onPrimary,size:22)),
+      child:SizedBox(width:40*widget.scale.clamp(.6,1.0).toDouble(),height:40*widget.scale.clamp(.6,1.0).toDouble(),child:Icon(Icons.add,color:scheme.onPrimary,size:22*widget.scale.clamp(.6,1.0).toDouble())),
      )),
     ]),
-   )),
+   ))),
   );
  }
 }
@@ -384,7 +385,7 @@ class _OrderFormState extends State<OrderForm>{
  final number=TextEditingController(),customer=TextEditingController(),address=TextEditingController(),area=TextEditingController(),rate=TextEditingController(),fixed=TextEditingController(),contract=TextEditingController(),percent=TextEditingController(),measurement=TextEditingController(),penalty=TextEditingController(),paid=TextEditingController(),note=TextEditingController();
  Uint8List? cover;String coverName='';int? selectedClientId;
  List<Map<String,Object?>> templateFields=[];final Map<int,TextEditingController> customControllers={};
- String calc='none';String status='work';DateTime accepted=DateTime.now(),completed=DateTime.now();
+ String calc='none';String status='created';DateTime accepted=DateTime.now(),completed=DateTime.now();
  @override void initState(){super.initState();loadTemplateFields();final r=widget.order;if(r!=null){try{final raw=jsonDecode((r['custom_data']??'{}').toString()) as Map<String,dynamic>;for(final e in raw.entries){final id=int.tryParse(e.key);if(id!=null)customControllers[id]=TextEditingController(text:'${e.value??''}');}}catch(_){}selectedClientId=r['client_id'] as int?;cover=r['cover'] as Uint8List?;coverName=(r['cover_name']??'').toString();number.text='${r['number']??''}';customer.text='${r['customer']??''}';address.text='${r['address']??''}';area.text='${r['area']??''}';rate.text='${r['rate']??''}';fixed.text='${r['fixed_amount']??''}';contract.text='${r['contract_amount']??''}';percent.text='${r['percent_rate']??''}';calc=(r['calculation_type']??'none').toString();status=(r['status']??'work').toString();measurement.text='${r['measurement_price']??0}';penalty.text='${r['penalty']??0}';paid.text='${r['advances_paid']??0}';note.text='${r['note']??''}';accepted=dateFormat.parse((r['accepted']??dateFormat.format(DateTime.now())).toString());completed=dateFormat.parse((r['completed']??dateFormat.format(DateTime.now())).toString());}}
  Future<void> loadTemplateFields()async{final db=await openMZDatabase();final rows=await db.query('order_template_fields',where:'visible=1',orderBy:'sort_order,id');if(!mounted)return;setState((){templateFields=rows;for(final f in rows){final id=f['id'] as int;customControllers.putIfAbsent(id,()=>TextEditingController());}});}
  @override void dispose(){for(final c in [number,customer,address,area,rate,fixed,contract,percent,measurement,penalty,paid,note,...customControllers.values]){c.dispose();}super.dispose();}
@@ -412,7 +413,7 @@ class _OrderFormState extends State<OrderForm>{
   Card(child:ListTile(leading:cover==null?const CircleAvatar(child:Icon(Icons.image_outlined)):ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.memory(cover!,width:52,height:52,fit:BoxFit.cover)),title:const Text('Обложка заказа'),subtitle:Text(coverName.isEmpty?'Добавить изображение':coverName),trailing:IconButton(onPressed:pickCover,icon:const Icon(Icons.photo_camera_back_outlined)),onTap:pickCover)),
   TextField(controller:number,decoration:const InputDecoration(labelText:'Номер заказа (можно заполнить позже)')),FutureBuilder<List<Map<String,Object?>>>(future:openMZDatabase().then((db)=>db.query('clients',orderBy:'name COLLATE NOCASE')),builder:(context,snapshot){if(snapshot.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();final names=snapshot.data??[];final validIds=names.map((r)=>r['id'] as int).toSet();final selected=validIds.contains(selectedClientId)?selectedClientId:null;return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[if(names.isNotEmpty)DropdownButtonFormField<int>(value:selected,decoration:const InputDecoration(labelText:'Заказчик из справочника «Клиенты»'),items:names.map((r)=>DropdownMenuItem<int>(value:r['id'] as int,child:Text(r['name'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){final client=names.firstWhere((r)=>r['id']==v);setState((){selectedClientId=v;customer.text=(client['name']??'').toString();address.text=(client['address']??'').toString();});})else const Padding(padding:EdgeInsets.symmetric(vertical:10),child:Text('В справочнике пока нет клиентов. Добавьте первого клиента.')),Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:addClientToDirectory,icon:const Icon(Icons.person_add_alt_1),label:const Text('Новый клиент')))]);}),TextField(controller:address,decoration:const InputDecoration(labelText:'Адрес объекта')),
   ListTile(title:const Text('Дата принятия'),subtitle:Text(dateFormat.format(accepted)),onTap:()=>pick(true)),ListTile(title:const Text('Дата выполнения'),subtitle:Text(dateFormat.format(completed)),onTap:()=>pick(false)),
-  const SizedBox(height:8),const Text('Статус заказа'),SegmentedButton<String>(segments:const[ButtonSegment(value:'work',label:Text('В работе')),ButtonSegment(value:'done',label:Text('Выполнен'))],selected:{status},onSelectionChanged:(v)=>setState(()=>status=v.first)),const SizedBox(height:12),const Text('Способ расчёта'),SegmentedButton<String>(segments:const[ButtonSegment(value:'none',label:Text('Позже')),ButtonSegment(value:'area',label:Text('По м²')),ButtonSegment(value:'fixed',label:Text('Фикс.')),ButtonSegment(value:'percent',label:Text('Процент'))],selected:{calc},onSelectionChanged:(v)=>setState(()=>calc=v.first)),
+  const SizedBox(height:8),const Text('Статус заказа'),DropdownButtonFormField<String>(value:status,decoration:const InputDecoration(labelText:'Выберите этап заказа'),items:const[DropdownMenuItem(value:'created',child:Text('Создан')),DropdownMenuItem(value:'unprocessed',child:Text('Не обработан')),DropdownMenuItem(value:'work',child:Text('В работе')),DropdownMenuItem(value:'done',child:Text('Выполнен')),DropdownMenuItem(value:'cancelled',child:Text('Отменён'))],onChanged:(v)=>setState(()=>status=v??'created')),const SizedBox(height:12),const Text('Способ расчёта'),SegmentedButton<String>(segments:const[ButtonSegment(value:'none',label:Text('Позже')),ButtonSegment(value:'area',label:Text('По м²')),ButtonSegment(value:'fixed',label:Text('Фикс.')),ButtonSegment(value:'percent',label:Text('Процент'))],selected:{calc},onSelectionChanged:(v)=>setState(()=>calc=v.first)),
   if(calc=='none')const Padding(padding:EdgeInsets.symmetric(vertical:10),child:Text('Расчёт можно заполнить позже — заказ уже можно сохранить.')),
   if(calc=='area')... [field(area,'Площадь, м²'),field(rate,'Цена за м², ₽')],if(calc=='fixed')field(fixed,'Фиксированная оплата, ₽'),if(calc=='percent')... [field(contract,'Полная сумма заказа клиента, ₽'),field(percent,'Ваш процент, %')],
   if(calc!='none')... [Card(child:ListTile(title:const Text('Оплата за работу'),trailing:Text(money(work)))),field(measurement,'Доход за замер, ₽'),field(penalty,'Штраф, ₽'),field(paid,'Получено авансами и оплатами, ₽')],field(note,'Комментарий'),
@@ -443,7 +444,7 @@ class _OrderDetailsState extends State<OrderDetails> {
  Future<void> load()async{final db=await openMZDatabase();final latest=await db.query('orders',where:'id=?',whereArgs:[orderId],limit:1);final f=await db.query('order_files',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final m=await db.query('order_messages',where:'order_id=?',whereArgs:[orderId],orderBy:'id DESC');final b=await db.query('order_card_blocks',orderBy:'sort_order,id');if(mounted)setState((){if(latest.isNotEmpty)currentOrder=latest.first;files=f;messages=m;cardBlocks=b;});}
  List<Widget> _orderedCardBlocks(){
   final widgets=<String,Widget>{
-   'summary':Card(child:ListTile(title:Text(currentOrder['status']=='done'?'Выполнен':'В работе'),subtitle:Text('Заказчик: ${(currentOrder['customer']??'Не указан').toString().isEmpty?'Не указан':currentOrder['customer']}'),trailing:const Icon(Icons.person_outline))),
+   'summary':Card(child:ListTile(title:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[(currentOrder['status']??'work').toString()]??'В работе'),subtitle:Text('Заказчик: ${(currentOrder['customer']??'Не указан').toString().isEmpty?'Не указан':currentOrder['customer']}'),trailing:const Icon(Icons.person_outline))),
    'finance':Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('Расчёт и оплата',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:12),
     Row(children:[Expanded(child:_detailLine('Начислено',money(accrued(currentOrder)))),IconButton(tooltip:'Изменить сумму',onPressed:()=>editAmount(currentOrder['calculation_type']=='fixed'?'fixed_amount':currentOrder['calculation_type']=='percent'?'contract_amount':'rate',currentOrder['calculation_type']=='fixed'?'Фиксированная оплата':currentOrder['calculation_type']=='percent'?'Сумма договора':'Цена за м²'),icon:const Icon(Icons.edit_outlined,size:18))]),
