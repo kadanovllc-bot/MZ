@@ -528,7 +528,7 @@ class _MZHomeState extends State<MZHome>{
  Widget _navItem(int index,IconData icon,String label){
   final selected=tab==index;
   final accent=Color(widget.accent);
-  final navScale=widget.scale.clamp(.85,1.0).toDouble();
+  final navScale=widget.scale.clamp(.6,1.0).toDouble();
   return Expanded(child:InkWell(
    borderRadius:BorderRadius.circular(18),
    onTap:()=>setState(()=>tab=index),
@@ -554,7 +554,7 @@ class _MZHomeState extends State<MZHome>{
   final pages=[ordersPage(),reportsPage(),financePage(),clientsPage(),profilePage()];
   final accent=Color(widget.accent);
   final scheme=Theme.of(context).colorScheme;
-  final navScale=widget.scale.clamp(.85,1.0).toDouble();
+  final navScale=widget.scale.clamp(.6,1.0).toDouble();
   return Scaffold(
    appBar:AppBar(title:Text(tab==0?'MZ':const ['Заказы','Отчёты','Финансы','Клиенты','Профиль'][tab]),actions:[if(tab==1||tab==2)IconButton(tooltip:'Настроить рабочую панель',onPressed:()=>openWorkspaceBuilder(tab==1?'reports':'finance'),icon:const Icon(Icons.dashboard_customize_outlined)),IconButton(tooltip:'Поиск по приложению',onPressed:globalSearch,icon:const Icon(Icons.search)),if(tab==2)IconButton(tooltip:'Добавить финансовую операцию',onPressed:addOperation,icon:const Icon(Icons.add_circle_outline))]),
    body:pages[tab],
