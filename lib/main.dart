@@ -212,8 +212,8 @@ class _MZHomeState extends State<MZHome>{
    child:AnimatedContainer(
     duration:const Duration(milliseconds:220),
     curve:Curves.easeOutCubic,
-    margin:const EdgeInsets.symmetric(horizontal:2*widget.scale.clamp(.6,1.0).toDouble(),vertical:1*widget.scale.clamp(.6,1.0).toDouble()),
-    padding:const EdgeInsets.symmetric(vertical:1*widget.scale.clamp(.6,1.0).toDouble(),horizontal:1*widget.scale.clamp(.6,1.0).toDouble()),
+    margin:EdgeInsets.symmetric(horizontal:2*widget.scale.clamp(.6,1.0).toDouble(),vertical:1*widget.scale.clamp(.6,1.0).toDouble()),
+    padding:EdgeInsets.symmetric(vertical:1*widget.scale.clamp(.6,1.0).toDouble(),horizontal:1*widget.scale.clamp(.6,1.0).toDouble()),
     decoration:BoxDecoration(color:selected?accent.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(24)),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
      Icon(icon,color:selected?accent:Theme.of(context).colorScheme.onSurface.withOpacity(.68),size:15*widget.scale.clamp(.6,1.0).toDouble()),
