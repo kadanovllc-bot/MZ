@@ -510,7 +510,7 @@ class _OrderTemplateSettingsState extends State<OrderTemplateSettings> {
     const Text('Стандартные поля заказа',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Настройка системных полей: названия, видимость и обязательность. Финансовые поля остаются связанными с расчётами.')),
     ...['Основное','Финансы','Дополнительно'].expand((section)=>[
-     Padding(padding:const EdgeInsets.only(top:10,bottom:4),child:Text(section,style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xff19b6b0)))),
+     Padding(padding:const EdgeInsets.only(top:10,bottom:4),child:Text(section,style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary))),
      ...standardFields.where((f)=>f['section']==section).map((f)=>Card(child:ListTile(
       leading:Icon(f['section']=='Финансы'?Icons.calculate_outlined:Icons.tune),
       title:Text('${f['label']}'),
@@ -606,7 +606,7 @@ class OrderDetails extends StatefulWidget {
  @override State<OrderDetails> createState()=>_OrderDetailsState();
 }
 class _OrderDetailsState extends State<OrderDetails> {
- Widget _detailLine(String label,String value,{bool highlight=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(label,style:TextStyle(fontWeight:highlight?FontWeight.bold:FontWeight.normal))),Text(value,style:TextStyle(fontWeight:FontWeight.bold,color:highlight?const Color(0xff19c6b5):null))]));
+ Widget _detailLine(String label,String value,{bool highlight=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(label,style:TextStyle(fontWeight:highlight?FontWeight.bold:FontWeight.normal))),Text(value,style:TextStyle(fontWeight:FontWeight.bold,color:highlight?Theme.of(context).colorScheme.primary:null))]));
 
  List<Map<String,Object?>> files=[],messages=[];List<Map<String,Object?>> cardBlocks=[];
  late Map<String,Object?> currentOrder;
