@@ -86,17 +86,31 @@ class _MZHomeState extends State<MZHome>{
  void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
  Future<void> globalSearch()async{final q=TextEditingController();await showSearch(context:context,delegate:MZSearchDelegate(orders:orders,clients:clients,transactions:transactions,files:allFiles,messages:allMessages,onOrder:openOrderDetails,onClient:editClient));q.dispose();}
  Future<void> addOperation()async{
-  if(orders.isEmpty){msg('Сначала добавьте заказ');return;}
-  int? selected=orders.first['id'] as int?;String type='payment';final amount=TextEditingController(),note=TextEditingController();
+  int? selected=orders.isNotEmpty?orders.first['id'] as int?:null;
+  String type='payment';
+  final amount=TextEditingController(),note=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('Новая операция'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
    LayoutBuilder(builder:(context,constraints)=>constraints.maxWidth<390?DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Тип операции'),items:const[DropdownMenuItem(value:'payment',child:Text('Поступление')),DropdownMenuItem(value:'expense',child:Text('Выплата'))],onChanged:(v)=>setD(()=>type=v??'payment')):SegmentedButton<String>(segments:const[ButtonSegment(value:'payment',label:Text('Поступление')),ButtonSegment(value:'expense',label:Text('Выплата'))],selected:{type},onSelectionChanged:(v)=>setD(()=>type=v.first))),
-   if(type=='payment')DropdownButtonFormField<int>(value:selected,decoration:const InputDecoration(labelText:'Заказ'),items:orders.map((r)=>DropdownMenuItem(value:r['id'] as int,child:Text('№${r['number']} · ${r['customer']}'))).toList(),onChanged:(v)=>setD(()=>selected=v)),
+   if(type=='payment'&&orders.isNotEmpty)DropdownButtonFormField<int>(isExpanded:true,value:selected,decoration:const InputDecoration(labelText:'Заказ'),items:orders.map((r)=>DropdownMenuItem(value:r['id'] as int,child:Text('№${r['number']} · ${r['customer']}',maxLines:1,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setD(()=>selected=v)),
+   if(type=='payment'&&orders.isEmpty)const Padding(padding:EdgeInsets.only(top:8),child:Text('Для поступления необходимо сначала создать заказ.',style:TextStyle(color:Colors.orange))),
    TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),onTap:(){amount.selection=TextSelection(baseOffset:0,extentOffset:amount.text.length);},decoration:const InputDecoration(labelText:'Сумма, ₽')),
    TextField(controller:note,decoration:const InputDecoration(labelText:'Комментарий')),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Сохранить'))])));
   final n=parse(amount.text);
-  if(ok==true&&n>0){final db=await openMZDatabase();if(type=='payment'&&selected!=null){final r=orders.firstWhere((e)=>e['id']==selected);await db.update('orders',{'advances_paid':val(r['advances_paid'])+n},where:'id=?',whereArgs:[selected]);}
-   await db.insert('financial_transactions',{'order_id':type=='payment'?selected:null,'type':type,'date':dateFormat.format(DateTime.now()),'amount':n,'note':note.text.trim()});await refresh();}
+  if(ok==true&&n>0&&(type!='payment'||selected!=null)){
+   final db=await openMZDatabase();
+   await db.transaction((txn)async{
+    if(type=='payment'&&selected!=null){
+     final rows=await txn.query('orders',columns:['advances_paid'],where:'id=?',whereArgs:[selected],limit:1);
+     if(rows.isEmpty)throw StateError('Заказ не найден');
+     await txn.update('orders',{'advances_paid':val(rows.first['advances_paid'])+n},where:'id=?',whereArgs:[selected]);
+    }
+    await txn.insert('financial_transactions',{'order_id':type=='payment'?selected:null,'type':type,'date':dateFormat.format(DateTime.now()),'amount':n,'note':note.text.trim()});
+   });
+   await refresh();
+  }else if(ok==true&&n>0&&type=='payment'&&selected==null){
+   msg('Выберите заказ для поступления');
+  }
   amount.dispose();note.dispose();
  }
  Future<void> editOperation(Map<String,Object?> operation)async{
