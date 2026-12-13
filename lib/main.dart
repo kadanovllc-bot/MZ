@@ -54,13 +54,40 @@ double debt(Map<String,Object?> r)=>(accrued(r)-val(r['advances_paid'])).clamp(0
 
 
 class MZRavenling extends StatelessWidget {
- final double size;
- final bool sleepy;
+ final double size; final bool sleepy;
  const MZRavenling({super.key,this.size=104,this.sleepy=false});
- @override Widget build(BuildContext context)=>SizedBox(
-  width:size,height:size,
-  child:Image.asset(sleepy?'assets/raven_sleep.webp':'assets/raven_orders.webp',fit:BoxFit.contain),
- );
+ @override Widget build(BuildContext context)=>SizedBox(width:size,height:size,child:CustomPaint(painter:_MZRavenPainter(sleepy:sleepy)));
+}
+class _MZRavenPainter extends CustomPainter {
+ final bool sleepy;
+ const _MZRavenPainter({required this.sleepy});
+ @override void paint(Canvas canvas,Size size){
+  canvas.save();canvas.scale(size.width/100,size.height/100);
+  final shadow=Paint()..color=const Color(0x33000000)..maskFilter=const MaskFilter.blur(BlurStyle.normal,4);
+  canvas.drawOval(const Rect.fromLTWH(17,83,66,8),shadow);
+  final body=Paint()..shader=const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xff51445c),Color(0xff21172c),Color(0xff100c18)]).createShader(const Rect.fromLTWH(12,18,78,70));
+  canvas.drawOval(const Rect.fromLTWH(13,25,74,63),body);
+  canvas.drawOval(const Rect.fromLTWH(13,49,32,25),Paint()..color=const Color(0xff30243b));
+  final tuft=Path()..moveTo(35,29)..quadraticBezierTo(24,12,35,8)..quadraticBezierTo(39,18,45,24)..quadraticBezierTo(46,10,57,7)..quadraticBezierTo(59,19,55,28)..quadraticBezierTo(67,17,75,20)..quadraticBezierTo(70,31,62,35)..close();
+  canvas.drawPath(tuft,Paint()..color=const Color(0xff62516c));
+  canvas.drawOval(const Rect.fromLTWH(24,24,55,43),Paint()..color=const Color(0xff34283f));
+  if(sleepy){
+   final p=Paint()..color=const Color(0xffe6dce9)..style=PaintingStyle.stroke..strokeWidth=2.5..strokeCap=StrokeCap.round;
+   canvas.drawArc(const Rect.fromLTWH(39,39,13,8),.15,2.8,false,p);canvas.drawArc(const Rect.fromLTWH(59,39,13,8),.15,2.8,false,p);
+  }else{
+   canvas.drawCircle(const Offset(47,44),10,Paint()..color=const Color(0xff17111e));canvas.drawCircle(const Offset(66,43),10,Paint()..color=const Color(0xff17111e));
+   canvas.drawCircle(const Offset(48,44),7.2,Paint()..color=const Color(0xffffc84d));canvas.drawCircle(const Offset(67,43),7.2,Paint()..color=const Color(0xffffc84d));
+   canvas.drawCircle(const Offset(49,44),3.7,Paint()..color=const Color(0xff17121b));canvas.drawCircle(const Offset(68,43),3.7,Paint()..color=const Color(0xff17121b));
+   canvas.drawCircle(const Offset(46,41),1.8,Paint()..color=Colors.white);canvas.drawCircle(const Offset(65,40),1.8,Paint()..color=Colors.white);
+  }
+  final beak=Path()..moveTo(49,49)..quadraticBezierTo(58,46,68,51)..lineTo(58,61)..quadraticBezierTo(53,57,49,49)..close();
+  canvas.drawPath(beak,Paint()..shader=const LinearGradient(colors:[Color(0xffffd66b),Color(0xffe78a35)]).createShader(const Rect.fromLTWH(48,49,17,13)));
+  final feet=Paint()..color=const Color(0xffe6a044)..strokeWidth=3..strokeCap=StrokeCap.round;
+  canvas.drawLine(const Offset(42,83),const Offset(38,91),feet);canvas.drawLine(const Offset(38,91),const Offset(32,92),feet);canvas.drawLine(const Offset(38,91),const Offset(42,94),feet);
+  canvas.drawLine(const Offset(65,83),const Offset(68,91),feet);canvas.drawLine(const Offset(68,91),const Offset(63,94),feet);canvas.drawLine(const Offset(68,91),const Offset(75,92),feet);
+  canvas.restore();
+ }
+ @override bool shouldRepaint(covariant _MZRavenPainter old)=>old.sleepy!=sleepy;
 }
 
 void main()=>runApp(const MZApp());
@@ -147,7 +174,7 @@ class _MZHomeState extends State<MZHome>{
     maxLines:1,overflow:TextOverflow.ellipsis,
     style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800,color:const Color(0xfffbf4ff)))),
    Positioned(right:0,top:0,bottom:0,width:142,child:Image.asset(
-    sleeping?'assets/raven_sleep.webp':'assets/raven_orders.webp',
+    MZRavenling(size:142,sleepy:sleeping),
     fit:BoxFit.contain,alignment:Alignment.centerRight,
    )),
   ]),
@@ -285,7 +312,7 @@ class _MZHomeState extends State<MZHome>{
    }
    return ListView(padding:const EdgeInsets.fromLTRB(14,8,14,18),children:[
     Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-     SizedBox(width:82,height:86,child:Image.asset('assets/raven_orders.webp',fit:BoxFit.contain)),
+     const MZRavenling(size:82),
      const SizedBox(width:10),
      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('MZ',style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.w900,letterSpacing:-1.2)),
