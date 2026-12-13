@@ -22,3 +22,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/raven_orders.webp
+    - assets/raven_sleep.webp
+    - assets/raven_splash.webp
