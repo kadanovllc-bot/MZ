@@ -75,12 +75,12 @@ const mzThemes=<MZThemePreset>[
  MZThemePreset('minimal','Minimal','Светлый минимализм',false,0xfff4f5f2,0xffffffff,0xff56847d,0xff202725,0xff78817d,0xffe3e7e2),
  MZThemePreset('graphite','Graphite','Спокойный графитовый интерфейс',true,0xff171b1e,0xff242a2e,0xff91aaa3,0xfff0f3f1,0xffa4afaa,0xff343c40),
  MZThemePreset('light','Light','Чистая светлая тема',false,0xfff5f7fb,0xffffffff,0xff5277d5,0xff202638,0xff778197,0xffe4e9f2),
- MZThemePreset('plum','MZ · Эталон','Фирменный тёмный стиль с NULLb!rd',true,0xff0b0614,0xff21132d,0xffe52ca8,0xfff7effa,0xffbba9c4,0xff3a2548),
+ MZThemePreset('plum','MZ · Эталон','Фирменный сливовый стиль с NULLb!rd',true,0xff100719,0xff21112f,0xffec16c8,0xfffbf4ff,0xffc7b5d3,0xff48245b),
  MZThemePreset('nature','Nature','Мягкие природные оттенки',false,0xfff1f4ec,0xffffffff,0xff66865a,0xff263024,0xff788572,0xffe1e8dc),
  MZThemePreset('ocean','Ocean','Прохладная морская палитра',false,0xffedf4f6,0xffffffff,0xff347f9c,0xff20343c,0xff71858c,0xffdce8ec),
 ];
 class _MZAppState extends State<MZApp>{
- String themeId='plum'; int accent=0xffe52ca8; double scale=.8;
+ String themeId='plum'; int accent=0xffec16c8; double scale=1.0;
  MZThemePreset get preset=>mzThemes.firstWhere((t)=>t.id==themeId,orElse:()=>mzThemes.first);
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -89,7 +89,7 @@ class _MZAppState extends State<MZApp>{
   final savedTheme=storedTheme==null||storedTheme=='minimal'?'plum':storedTheme;
   final selected=mzThemes.firstWhere((t)=>t.id==savedTheme,orElse:()=>mzThemes.firstWhere((t)=>t.id=='plum'));
   final savedAccent=p.getInt('accent')??selected.accent;
-  if(mounted)setState(() { themeId=selected.id; accent=savedAccent; scale=(p.getDouble('uiScale')??.8).clamp(.6,1.0).toDouble(); });
+  if(mounted)setState(() { themeId=selected.id; accent=savedAccent; scale=(p.getDouble('uiScale')??1.0).clamp(.6,1.0).toDouble(); });
  }
  Future<void> settings(String id,int c,double s)async{
   final p=await SharedPreferences.getInstance();final selected=mzThemes.firstWhere((t)=>t.id==id,orElse:()=>mzThemes.first);
@@ -139,8 +139,8 @@ class _MZHomeState extends State<MZHome>{
     borderRadius:BorderRadius.circular(20),
     gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,colors:[
      Theme.of(context).scaffoldBackgroundColor,
-     const Color(0xff21102f),
-     const Color(0xff160b21),
+     const Color(0xff321044),
+     const Color(0xff1b0d28),
     ]),
    ))),
    Padding(padding:const EdgeInsets.only(left:4,right:116),child:Text(title,
