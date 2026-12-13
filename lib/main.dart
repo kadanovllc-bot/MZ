@@ -275,6 +275,7 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
  late List<Map<String,Object?>> items;
  int? selected;
  bool loading=true;
+ bool mobileShowDetails=false;
  String get storageKey=>'mz_builder_${widget.kind}_v1';
  final Map<String,List<Map<String,Object?>>> catalogs={
   'reports':[
@@ -310,69 +311,60 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
   if(ok==true&&title.text.trim().isNotEmpty)setState((){items[index]['title']=title.text.trim();items[index]['span']=int.parse(span);});
   title.dispose();
  }
+ Widget _structurePane()=>Column(children:[
+  Padding(padding:const EdgeInsets.fromLTRB(12,14,12,8),child:Row(children:[Expanded(child:Text('СТРУКТУРА ЭКРАНА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),Text('${items.where((e)=>e['enabled']==true).length} / ${items.length}',style:Theme.of(context).textTheme.labelMedium)])),
+  Expanded(child:ReorderableListView.builder(
+   padding:const EdgeInsets.fromLTRB(8,0,8,12),itemCount:items.length,
+   onReorder:(a,b){setState((){if(b>a)b--;final moved=items.removeAt(a);items.insert(b,moved);if(selected!=null){if(selected==a){selected=b;}else if(a<selected!&&b>=selected!){selected=selected!-1;}else if(a>selected!&&b<=selected!){selected=selected!+1;}}});},
+   itemBuilder:(context,index){
+    final e=items[index];final chosen=selected==index;
+    return Card(key:ValueKey(e['id']),margin:const EdgeInsets.symmetric(vertical:4),child:ListTile(
+     selected:chosen,onTap:()=>setState((){selected=index;mobileShowDetails=true;}),
+     leading:const Icon(Icons.drag_indicator),
+     title:Text('${e['title']}',maxLines:1,overflow:TextOverflow.ellipsis),
+     subtitle:Text('${e['type']} · ${e['span']==1?'½ ширины':'полная ширина'}'),
+     trailing:PopupMenuButton<String>(tooltip:'Действия с элементом',onSelected:(v)async{
+      if(v=='edit')await editItem(index);
+      if(v=='delete'){final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('Удалить элемент?'),content:Text('«${e['title']}» будет удалён из конфигурации.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить'))]));if(ok==true&&mounted)setState((){items.removeAt(index);if(items.isEmpty){selected=null;mobileShowDetails=false;}else{selected=(selected??0).clamp(0,items.length-1);}});}
+     },itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:ListTile(leading:Icon(Icons.tune),title:Text('Настроить'))),PopupMenuItem(value:'delete',child:ListTile(leading:Icon(Icons.delete_outline),title:Text('Удалить')))]),
+    ));
+   },
+  )),
+ ]);
+ Widget _detailsPane(bool mobile){
+  final active=selected==null?null:items[selected!];
+  if(active==null)return Center(child:TextButton.icon(onPressed:()=>setState(()=>mobileShowDetails=false),icon:const Icon(Icons.arrow_back),label:const Text('К структуре')));
+  return Column(children:[
+   if(mobile)Padding(padding:const EdgeInsets.fromLTRB(8,4,12,0),child:Row(children:[IconButton(onPressed:()=>setState(()=>mobileShowDetails=false),icon:const Icon(Icons.arrow_back),tooltip:'К структуре'),Expanded(child:Text('Настройка элемента',style:Theme.of(context).textTheme.titleMedium)),IconButton(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),tooltip:'Изменить свойства')])),
+   Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
+    if(!mobile)Row(children:[Expanded(child:Text('СВОЙСТВА ЭЛЕМЕНТА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),IconButton(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),tooltip:'Настроить')]),
+    Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[Icon(Icons.dashboard_customize_outlined,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Text('${active['type']}',style:Theme.of(context).textTheme.labelLarge)]),
+     const SizedBox(height:10),Text('${active['title']}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:6),Text('${active['description']}'),
+     const Divider(height:24),_propertyLine('Идентификатор','${active['id']}'),_propertyLine('Источник данных','База MZ'),_propertyLine('Размещение',active['span']==1?'Половина строки':'Полная ширина'),
+     SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Показывать на экране'),value:active['enabled']==true,onChanged:(v)=>setState(()=>active['enabled']=v)),
+    ]))),
+    const SizedBox(height:12),Text('ПРЕДПРОСМОТР',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold)),
+    Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text('${active['title']}',style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:12),Container(height:active['id']=='funnel'?104:64,width:double.infinity,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Center(child:Icon(active['id']=='funnel'?Icons.filter_alt:active['id']=='monthly'?Icons.show_chart:Icons.analytics_outlined,size:30,color:Theme.of(context).colorScheme.primary))),const SizedBox(height:8),Text('${active['description']}',style:Theme.of(context).textTheme.bodySmall),
+    ]))),
+    const SizedBox(height:8),OutlinedButton.icon(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),label:const Text('Настроить элемент')),
+   ])),
+  ]);
+ }
  @override Widget build(BuildContext context){
   if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
   final active=selected==null?null:items[selected!];
   final title=widget.kind=='reports'?'Конструктор статистики':'Конструктор финансов';
   return Scaffold(appBar:AppBar(title:Text(title),actions:[TextButton.icon(onPressed:save,icon:const Icon(Icons.save_outlined),label:const Text('Сохранить'))]),
-   body:LayoutBuilder(builder:(context,constraints){final wide=constraints.maxWidth>700;return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    SizedBox(width:wide?constraints.maxWidth*.36:constraints.maxWidth*.48,child:Column(children:[
-     Padding(padding:const EdgeInsets.fromLTRB(12,14,12,8),child:Row(children:[Expanded(child:Text('СТРУКТУРА ЭКРАНА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),Text('${items.where((e)=>e['enabled']==true).length} / ${items.length}',style:Theme.of(context).textTheme.labelMedium)])),
-     Expanded(child:ReorderableListView.builder(
-      padding:const EdgeInsets.fromLTRB(8,0,8,12),
-      itemCount:items.length,
-      onReorder:(a,b){
-       setState((){
-        if(b>a)b--;
-        final moved=items.removeAt(a);
-        items.insert(b,moved);
-        if(selected!=null){
-         if(selected==a){selected=b;}
-         else if(a<selected!&&b>=selected!){selected=selected!-1;}
-         else if(a>selected!&&b<=selected!){selected=selected!+1;}
-        }
-       });
-      },
-      itemBuilder:(context,index){
-       final e=items[index];
-       final chosen=selected==index;
-       return Card(
-        key:ValueKey(e['id']),
-        margin:const EdgeInsets.symmetric(vertical:4),
-        child:ListTile(
-         selected:chosen,
-         onTap:()=>setState(()=>selected=index),
-         leading:const Icon(Icons.drag_indicator),
-         title:Text('${e['title']}',maxLines:1,overflow:TextOverflow.ellipsis),
-         subtitle:Text('${e['type']} · ${e['span']==1?'½ ширины':'полная ширина'}'),
-         trailing:SizedBox(
-          width:48,
-          child:Switch(
-           value:e['enabled']==true,
-           onChanged:(v)=>setState(()=>e['enabled']=v),
-          ),
-         ),
-        ),
-       );
-      },
-     )),
-    ])),
-    const VerticalDivider(width:1),
-    Expanded(child:active==null?const Center(child:Text('Выберите элемент')):ListView(padding:const EdgeInsets.all(16),children:[
-     Row(children:[Expanded(child:Text('СВОЙСТВА ЭЛЕМЕНТА',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold))),IconButton(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),tooltip:'Настроить')]),
-     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Icon(Icons.dashboard_customize_outlined,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Text('${active['type']}',style:Theme.of(context).textTheme.labelLarge)]),
-      const SizedBox(height:10),Text('${active['title']}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:6),Text('${active['description']}'),
-      const Divider(height:24),_propertyLine('Идентификатор','${active['id']}'),_propertyLine('Источник данных','База MZ'),_propertyLine('Размещение',active['span']==1?'Половина строки':'Полная ширина'),
-      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Показывать на экране'),value:active['enabled']==true,onChanged:(v)=>setState(()=>active['enabled']=v)),
-     ]))),
-     const SizedBox(height:12),Text('ПРЕДПРОСМОТР',style:Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing:1,fontWeight:FontWeight.bold)),
-     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('${active['title']}',style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:12),Container(height:active['id']=='funnel'?104:64,width:double.infinity,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Center(child:Icon(active['id']=='funnel'?Icons.filter_alt:active['id']=='monthly'?Icons.show_chart:Icons.analytics_outlined,size:30,color:Theme.of(context).colorScheme.primary))),const SizedBox(height:8),Text('${active['description']}',style:Theme.of(context).textTheme.bodySmall),
-     ]))),
-     const SizedBox(height:8),OutlinedButton.icon(onPressed:()=>editItem(selected!),icon:const Icon(Icons.tune),label:const Text('Настроить элемент')),
-    ])),
-   ]);}),
+   body:LayoutBuilder(builder:(context,constraints){
+    final wide=constraints.maxWidth>700;
+    if(wide)return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[SizedBox(width:constraints.maxWidth*.36,child:_structurePane()),const VerticalDivider(width:1),Expanded(child:_detailsPane(false))]);
+    return mobileShowDetails
+      ?_detailsPane(true)
+      :_structurePane();
+   }),
+
   );
  }
  Widget _propertyLine(String a,String b)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[Expanded(child:Text(a,style:Theme.of(context).textTheme.bodySmall)),Text(b,style:Theme.of(context).textTheme.bodyMedium)]));
