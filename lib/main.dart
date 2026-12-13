@@ -112,21 +112,22 @@ class MZThemePreset {
  const MZThemePreset(this.id,this.name,this.description,this.dark,this.background,this.surface,this.accent,this.foreground,this.muted,this.border);
 }
 const mzThemes=<MZThemePreset>[
- MZThemePreset('minimal','Minimal','Светлый минимализм · утверждённый стиль',false,0xfff4f5f2,0xffffffff,0xff56847d,0xff202725,0xff78817d,0xffe3e7e2),
+ MZThemePreset('minimal','Minimal','Светлый минимализм',false,0xfff4f5f2,0xffffffff,0xff56847d,0xff202725,0xff78817d,0xffe3e7e2),
  MZThemePreset('graphite','Graphite','Спокойный графитовый интерфейс',true,0xff171b1e,0xff242a2e,0xff91aaa3,0xfff0f3f1,0xffa4afaa,0xff343c40),
  MZThemePreset('light','Light','Чистая светлая тема',false,0xfff5f7fb,0xffffffff,0xff5277d5,0xff202638,0xff778197,0xffe4e9f2),
- MZThemePreset('plum','Plum','Фирменная глубокая палитра MZ',true,0xff11051b,0xff2b0e38,0xffd936a8,0xfff7edf7,0xffb9a8bd,0xff492b52),
+ MZThemePreset('plum','MZ · Эталон','Фирменный тёмный стиль с NULLb!rd',true,0xff0b0614,0xff21132d,0xffe52ca8,0xfff7effa,0xffbba9c4,0xff3a2548),
  MZThemePreset('nature','Nature','Мягкие природные оттенки',false,0xfff1f4ec,0xffffffff,0xff66865a,0xff263024,0xff788572,0xffe1e8dc),
  MZThemePreset('ocean','Ocean','Прохладная морская палитра',false,0xffedf4f6,0xffffffff,0xff347f9c,0xff20343c,0xff71858c,0xffdce8ec),
 ];
 class _MZAppState extends State<MZApp>{
- String themeId='minimal'; int accent=0xff56847d; double scale=.8;
+ String themeId='plum'; int accent=0xffe52ca8; double scale=.8;
  MZThemePreset get preset=>mzThemes.firstWhere((t)=>t.id==themeId,orElse:()=>mzThemes.first);
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   final p=await SharedPreferences.getInstance();roundMoney=p.getBool('roundMoney')??true;
-  final savedTheme=p.getString('mz_theme_id')??'minimal';
-  final selected=mzThemes.firstWhere((t)=>t.id==savedTheme,orElse:()=>mzThemes.first);
+  final storedTheme=p.getString('mz_theme_id');
+  final savedTheme=storedTheme==null||storedTheme=='minimal'?'plum':storedTheme;
+  final selected=mzThemes.firstWhere((t)=>t.id==savedTheme,orElse:()=>mzThemes.firstWhere((t)=>t.id=='plum'));
   final savedAccent=p.getInt('accent')??selected.accent;
   if(mounted)setState(() { themeId=selected.id; accent=savedAccent; scale=(p.getDouble('uiScale')??.8).clamp(.6,1.0).toDouble(); });
  }
