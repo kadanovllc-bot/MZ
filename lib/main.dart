@@ -268,61 +268,67 @@ class _MZHomeState extends State<MZHome>{
  Widget ordersPage(){
    final working=orders.where((r)=>['created','unprocessed','work'].contains(r['status']??'work')).length;
    final completed=orders.where((r)=>r['status']=='done').length;
-   final visible=orders.where((r)=>orderFilter==0?['created','unprocessed','work'].contains(r['status']??'work'):r['status']=='done').toList();
-   Widget statusCard(String title,int count,IconData icon,Color color,int filter){
-    final selected=orderFilter==filter;
+   final recent=orders.take(3).toList();
+   Widget counter(String title,int count,IconData icon,Color color,int filter){
     return Expanded(child:Material(color:Colors.transparent,child:InkWell(
-     borderRadius:BorderRadius.circular(16),
+     borderRadius:BorderRadius.circular(17),
      onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderStageListPage(title:title,statuses:filter==0?const ['created','unprocessed','work']:const ['done'],orders:orders,onOpen:openOrderDetails,onEdit:editOrder,onSettings:openOrderCardSettings))),
-     child:Container(
-      height:76,
-      padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
-      decoration:BoxDecoration(color:color.withOpacity(selected ? .18 : .07),borderRadius:BorderRadius.circular(16),border:Border.all(color:selected?color:color.withOpacity(.18),width:selected?1.5:1)),
-      child:Row(children:[
-       Container(width:38,height:38,decoration:BoxDecoration(color:color.withOpacity(.14),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:color,size:21)),
-       const SizedBox(width:10),
-       Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:13),maxLines:1,overflow:TextOverflow.ellipsis),
-        Row(crossAxisAlignment:CrossAxisAlignment.baseline,textBaseline:TextBaseline.alphabetic,children:[
-         Text('$count',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold,color:color)),
-         const SizedBox(width:5),Text('заказов',style:Theme.of(context).textTheme.bodySmall),
-        ]),
-       ])),
-       Icon(Icons.chevron_right,color:color,size:20),
+     child:Container(height:92,padding:const EdgeInsets.all(13),decoration:BoxDecoration(
+      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[color.withOpacity(.25),Theme.of(context).cardColor]),
+      borderRadius:BorderRadius.circular(17),border:Border.all(color:color.withOpacity(.32))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+       Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:7),Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13)))]),
+       const SizedBox(height:6),Text('$count',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800,height:1.0)),
       ]),
      ),
     )));
    }
-   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Row(children:[
-     Expanded(child:Text('Заказы',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.bold))),
-     IconButton(tooltip:'Видимость данных в списке заказов',onPressed:configureOrderList,icon:const Icon(Icons.visibility_outlined)),IconButton(tooltip:'Канбан-доска и воронка продаж',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>MZKanbanBoard(orders:orders,onOpen:openOrderDetails,onEdit:editOrder,onChanged:refresh,onSettings:openOrderCardSettings,onAdd:()=>editOrder()))),icon:const Icon(Icons.view_kanban_outlined)),IconButton(tooltip:'Настроить карточку заказа и шаблон',onPressed:openOrderCardSettings,icon:const Icon(Icons.tune)),
+   return ListView(padding:const EdgeInsets.fromLTRB(14,8,14,18),children:[
+    Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+     SizedBox(width:82,height:86,child:Image.asset('assets/raven_orders.webp',fit:BoxFit.contain)),
+     const SizedBox(width:10),
+     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('MZ',style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.w900,letterSpacing:-1.2)),
+      Text('Ваш бизнес под контролем',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurface.withOpacity(.72))),
+     ])),
+     IconButton(tooltip:'Поиск',onPressed:globalSearch,icon:const Icon(Icons.search_rounded)),
+     IconButton(tooltip:'Настройки',onPressed:()=>setState(()=>tab=4),icon:const Icon(Icons.settings_outlined)),
+    ]),
+    const SizedBox(height:12),
+    Row(children:[
+     counter('В работе',working,Icons.folder_open_rounded,const Color(0xffe316c7),0),
+     const SizedBox(width:10),
+     counter('Выполнено',completed,Icons.check_circle_rounded,const Color(0xff25c978),1),
+    ]),
+    const SizedBox(height:20),
+    Row(children:[
+     Expanded(child:Text('Последние заказы',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800))),
+     TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderStageListPage(title:'Все заказы',statuses:const ['created','unprocessed','work','done'],orders:orders,onOpen:openOrderDetails,onEdit:editOrder,onSettings:openOrderCardSettings))),child:Row(children:[const Text('Все'),const SizedBox(width:4),Icon(Icons.arrow_forward_rounded,size:17,color:Theme.of(context).colorScheme.primary)])),
+    ]),
+    if(recent.isEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Column(children:[
+     const MZRavenling(size:148,sleepy:true),const SizedBox(height:8),
+     Text('Пока нет заказов',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700)),
+     const SizedBox(height:4),Text('Создайте первый заказ — воронёнок поможет следить за работой.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
     ])),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-     statusCard('В работе',working,Icons.work_outline,const Color(0xff329cf5),0),
-     const SizedBox(width:12),statusCard('Выполнено',completed,Icons.check_circle_outline,const Color(0xff31c48d),1),
-    ])),
-    Padding(padding:const EdgeInsets.fromLTRB(12,14,12,8),child:SizedBox(width:double.infinity,height:48,child:FilledButton.icon(onPressed:()=>editOrder(),icon:const Icon(Icons.add),label:const Text('Новый заказ')))),
-    Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:Text(orderFilter==0?'Заказы в работе':'Выполненные заказы',style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
-    Expanded(child:visible.isEmpty
-     ? Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const MZRavenling(size:116,sleepy:true),const SizedBox(height:8),Text(orderFilter==0?'Пока тихо. Заказов нет':'Воронёнок отдыхает — всё выполнено',style:Theme.of(context).textTheme.bodyLarge),const SizedBox(height:4),Text('NULLb!rd · MZ',style:Theme.of(context).textTheme.bodySmall?.copyWith(letterSpacing:1.2))]))
-     : ListView.builder(
-      padding:const EdgeInsets.fromLTRB(12,0,12,12),itemCount:visible.length,
-      itemBuilder:(context,index){
-       final r=visible[index];final st=(r['status']??'work').toString();final done=st=='done';final color=done?const Color(0xff31c48d):st=='cancelled'?Colors.red:st=='created'?Colors.blueGrey:st=='unprocessed'?Colors.orange:const Color(0xff329cf5);
-       return Card(child:ListTile(
-        contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
-        leading:Container(width:54,height:54,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?const MZRavenling(size:48):null),
-        title:Row(children:[Expanded(child:Text('№${r['number']??''}',maxLines:1,overflow:TextOverflow.ellipsis)),if((cardVisibility['status']??true)&&MediaQuery.sizeOf(context).width<390)Padding(padding:const EdgeInsets.only(left:6),child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе',style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w600))))]),subtitle:Text([if(cardVisibility['customer']??true) '${r['customer']??'Без заказчика'}',if(cardVisibility['address']??true) if((r['address']??'').toString().isNotEmpty) '${r['address']}',if(cardVisibility['accepted']??true) '${r['accepted']??''}',if(cardVisibility['note']??false) if((r['note']??'').toString().isNotEmpty) '${r['note']}'].join(' · '),maxLines:3,overflow:TextOverflow.ellipsis),isThreeLine:true,
-        trailing:MediaQuery.sizeOf(context).width<390?IconButton(tooltip:'Открыть заказ',visualDensity:VisualDensity.compact,onPressed:()=>openOrderDetails(r),icon:const Icon(Icons.chevron_right,size:21)):Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
-         if(cardVisibility['status']??true) Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.18),borderRadius:BorderRadius.circular(20)),child:Text({'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе',style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w600))),
-         Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:'Изменить заказ',visualDensity:VisualDensity.compact,onPressed:()=>editOrder(r),icon:const Icon(Icons.edit_outlined,size:19)),const Icon(Icons.chevron_right,size:18)]),
-        ]),
-        onTap:()=>openOrderDetails(r),
-       ));
-      },
-     ),
-    ),
+    ...recent.map((r){
+     final st=(r['status']??'work').toString();
+     final done=st=='done';
+     final color=done?const Color(0xff25c978):const Color(0xffd91bc0);
+     final status={'created':'Создан','unprocessed':'Не обработан','work':'В работе','done':'Выполнен','cancelled':'Отменён'}[st]??'В работе';
+     return Card(child:InkWell(borderRadius:BorderRadius.circular(16),onTap:()=>openOrderDetails(r),child:Padding(padding:const EdgeInsets.all(9),child:Row(children:[
+      Container(width:66,height:66,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),image:r['cover']==null?null:DecorationImage(image:MemoryImage(r['cover'] as Uint8List),fit:BoxFit.cover)),child:r['cover']==null?const MZRavenling(size:54):null),
+      const SizedBox(width:11),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('№${r['number']??''}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+       if((r['address']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(r['address'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+       if((r['accepted']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(r['accepted'].toString(),style:Theme.of(context).textTheme.bodySmall)),
+      ])),
+      const SizedBox(width:7),
+      Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:color.withOpacity(.17),borderRadius:BorderRadius.circular(18)),child:Text(status,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w700))),
+     ]))));
+    }),
+    const SizedBox(height:12),
+    Align(alignment:Alignment.center,child:Text('NULLb!rd · MZ',style:Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing:1.4,color:Theme.of(context).colorScheme.onSurface.withOpacity(.48)))),
    ]);
   }
   Widget _funnelStage(String title,int count,int total,Color color){final ratio=total==0?0.0:count/total;return Card(child:Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(title)),Text('$count из $total',style:TextStyle(fontWeight:FontWeight.bold,color:color))]),const SizedBox(height:7),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:ratio,minHeight:7,backgroundColor:color.withOpacity(.12),color:color))])));}
