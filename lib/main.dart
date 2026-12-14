@@ -173,9 +173,9 @@ class _MZHomeState extends State<MZHome>{
    Padding(padding:const EdgeInsets.only(left:4,right:116),child:Text(title,
     maxLines:1,overflow:TextOverflow.ellipsis,
     style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800,color:const Color(0xfffbf4ff)))),
-   Positioned(right:0,top:0,bottom:0,width:142,child:Image.asset(
-    MZRavenling(size:142,sleepy:sleeping),
-    fit:BoxFit.contain,alignment:Alignment.centerRight,
+   Positioned(right:0,top:0,bottom:0,width:142,child:Align(
+    alignment:Alignment.centerRight,
+    child:MZRavenling(size:142,sleepy:sleeping),
    )),
   ]),
  );
