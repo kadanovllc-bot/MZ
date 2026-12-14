@@ -466,7 +466,6 @@ class _MZHomeState extends State<MZHome>{
      }).toList()));
     }));
    }
-   }
   }
   final empty=pages.isEmpty;
   return DefaultTabController(length:empty?1:pages.length,child:Column(children:[
