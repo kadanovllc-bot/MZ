@@ -384,40 +384,76 @@ class _MZHomeState extends State<MZHome>{
   return ListView(padding:const EdgeInsets.all(14),children:[mascotHeader('Аналитика'),const SizedBox(height:8),LayoutBuilder(builder:(context,constraints){final gap=12.0;final children=<Widget>[];for(final id in visible){final span=(reportConfig[id]?['span'] as num?)?.toInt()??2;final width=span==1&&constraints.maxWidth>=620?(constraints.maxWidth-gap)/2:constraints.maxWidth;children.add(SizedBox(width:width,child:sections[id]!));}return Wrap(spacing:gap,runSpacing:gap,children:children);})]);
  }
  Widget financePage(){
-  final debtors=orders.where((r)=>debt(r)>0).toList();final incoming=transactions.where((r)=>r['type']=='payment').fold<double>(0,(s,r)=>s+val(r['amount']));final outgoing=transactions.where((r)=>r['type']=='expense').fold<double>(0,(s,r)=>s+val(r['amount']));final totalAccrued=orders.fold<double>(0,(s,r)=>s+accrued(r));final totalPaid=orders.fold<double>(0,(s,r)=>s+val(r['advances_paid']));final showBalance=(financeWidgets['balance']??true)||(financeWidgets['accruals']??true);final showReceivables=financeWidgets['receivables']??true;final showTransactions=financeWidgets['transactions']??true;final tabCount=(showBalance?1:0)+(showReceivables?1:0)+(showTransactions?1:0);final showEmpty=tabCount==0;
-  return DefaultTabController(length:showEmpty?1:tabCount,child:Column(children:[TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:[if(showBalance)Tab(text:(financeWidgets['balance']??true)?'Баланс':workspaceTitle('finance','accruals','Начисления')),if(showReceivables)const Tab(text:'Долги'),if(showTransactions)Tab(text:workspaceTitle('finance','transactions','История')),if(showEmpty)const Tab(text:'Финансы')]),Expanded(child:TabBarView(children:[
-   if(showBalance)ListView(padding:const EdgeInsets.all(14),children:[mascotHeader('Финансы'),if(financeWidgets['balance']??true)...[Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(workspaceTitle('finance','balance','Общий баланс')),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange)],if(financeWidgets['accruals']??true)...[Text(workspaceTitle('finance','accruals','Начисления по заказам'),style:Theme.of(context).textTheme.titleMedium),cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange)],]),
-   if(showReceivables)ListView(padding:const EdgeInsets.all(12),children:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()),
-    if(showTransactions)ListView(padding:const EdgeInsets.all(12),children:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){
-      final inc=r['type']=='payment';
-      final related=orders.where((o)=>o['id']==r['order_id']).toList();
-      return Card(
-        child:ListTile(
-          leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),
-          title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),
-          subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),
-          trailing:Row(
-            mainAxisSize:MainAxisSize.min,
-            children:[
-              ConstrainedBox(
-                constraints:const BoxConstraints(maxWidth:90),
-                child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12)),
-              ),
-              PopupMenuButton<String>(
-                tooltip:'Действия',
-                onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},
-                itemBuilder:(c)=>const[
-                  PopupMenuItem(value:'edit',child:Text('Изменить')),
-                  PopupMenuItem(value:'delete',child:Text('Удалить')),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }).toList()),
-    if(showEmpty)const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Все блоки скрыты в конструкторе финансов.')))
-  ]))]));
+  final debtors=orders.where((r)=>debt(r)>0).toList();
+  final incoming=transactions.where((r)=>r['type']=='payment').fold<double>(0,(s,r)=>s+val(r['amount']));
+  final outgoing=transactions.where((r)=>r['type']=='expense').fold<double>(0,(s,r)=>s+val(r['amount']));
+  final totalAccrued=orders.fold<double>(0,(s,r)=>s+accrued(r));
+  final totalPaid=orders.fold<double>(0,(s,r)=>s+val(r['advances_paid']));
+  final showBalance=financeWidgets['balance']??true;
+  final showAccruals=financeWidgets['accruals']??true;
+  final showReceivables=financeWidgets['receivables']??true;
+  final showTransactions=financeWidgets['transactions']??true;
+  final tabKeys=<String>[];
+  if(showBalance||showAccruals)tabKeys.add('balance');
+  if(showReceivables)tabKeys.add('receivables');
+  if(showTransactions)tabKeys.add('transactions');
+  tabKeys.sort((a,b){
+   int order(String key){
+    if(key=='balance'){
+     final values=<int>[];
+     if(showBalance)values.add((financeConfig['balance']?['sort_order'] as num?)?.toInt()??999);
+     if(showAccruals)values.add((financeConfig['accruals']?['sort_order'] as num?)?.toInt()??999);
+     return values.reduce((x,y)=>x<y?x:y);
+    }
+    return (financeConfig[key]?['sort_order'] as num?)?.toInt()??999;
+   }
+   return order(a).compareTo(order(b));
+  });
+  final tabs=<Tab>[];
+  final pages=<Widget>[];
+  for(final key in tabKeys){
+   if(key=='balance'){
+    final title=showBalance?workspaceTitle('finance','balance','Баланс'):workspaceTitle('finance','accruals','Начисления');
+    tabs.add(Tab(text:title));
+    pages.add(ListView(padding:const EdgeInsets.all(14),children:[
+     mascotHeader('Финансы'),
+     if(showBalance)...[
+      Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(workspaceTitle('finance','balance','Общий баланс')),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),
+      cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),
+      cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange),
+     ],
+     if(showAccruals)...[
+      Text(workspaceTitle('finance','accruals','Начисления по заказам'),style:Theme.of(context).textTheme.titleMedium),
+      cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),
+      cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),
+      cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange),
+     ],
+    ]));
+   }else if(key=='receivables'){
+    tabs.add(Tab(text:workspaceTitle('finance','receivables','Долги')));
+    pages.add(ListView(padding:const EdgeInsets.all(12),children:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()));
+   }else if(key=='transactions'){
+    tabs.add(Tab(text:workspaceTitle('finance','transactions','История')));
+    pages.add(ListView(padding:const EdgeInsets.all(12),children:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){
+     final inc=r['type']=='payment';
+     final related=orders.where((o)=>o['id']==r['order_id']).toList();
+     return Card(child:ListTile(
+      leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),
+      title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),
+      subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+       ConstrainedBox(constraints:const BoxConstraints(maxWidth:90),child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12))),
+       PopupMenuButton<String>(tooltip:'Действия',onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))]),
+      ]),
+     ));
+    }).toList()));
+   }
+  }
+  final empty=pages.isEmpty;
+  return DefaultTabController(length:empty?1:pages.length,child:Column(children:[
+   if(!empty)TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:tabs),
+   Expanded(child:empty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Все блоки скрыты в конструкторе финансов.'))):TabBarView(children:pages)),
+  ]));
  }
  Future<void> openClientDetails(Map<String,Object?> client)async{
   final id=client['id'];
