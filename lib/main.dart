@@ -415,19 +415,28 @@ class _MZHomeState extends State<MZHome>{
    if(key=='balance'){
     final title=showBalance?workspaceTitle('finance','balance','Баланс'):workspaceTitle('finance','accruals','Начисления');
     tabs.add(Tab(text:title));
+    final financeBlocks=<Widget>[];
+    if(showBalance)financeBlocks.add(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(workspaceTitle('finance','balance','Общий баланс'),style:Theme.of(context).textTheme.titleMedium),
+     Card(child:Padding(padding:const EdgeInsets.all(20),child:Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold)))),
+     cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),
+     cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange),
+    ]));
+    if(showAccruals)financeBlocks.add(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(workspaceTitle('finance','accruals','Начисления по заказам'),style:Theme.of(context).textTheme.titleMedium),
+     cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),
+     cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),
+     cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange),
+    ]));
     pages.add(ListView(padding:const EdgeInsets.all(14),children:[
      mascotHeader('Финансы'),
-     if(showBalance)...[
-      Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(workspaceTitle('finance','balance','Общий баланс')),Text(money(incoming-outgoing),style:Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight:FontWeight.bold))]))),
-      cardMetric('Поступления',incoming,Icons.south_west,color:Colors.green),
-      cardMetric('Выплаты',outgoing,Icons.north_east,color:Colors.orange),
-     ],
-     if(showAccruals)...[
-      Text(workspaceTitle('finance','accruals','Начисления по заказам'),style:Theme.of(context).textTheme.titleMedium),
-      cardMetric('Начислено по заказам',totalAccrued,Icons.calculate_outlined,color:Colors.blue),
-      cardMetric('Получено по заказам',totalPaid,Icons.payments_outlined,color:Colors.teal),
-      cardMetric('Остаток к выплате',orders.fold<double>(0,(s,r)=>s+debt(r)),Icons.hourglass_bottom,color:Colors.orange),
-     ],
+     LayoutBuilder(builder:(context,constraints){
+      const gap=12.0;
+      return Wrap(spacing:gap,runSpacing:gap,children:[
+       for(var i=0;i<financeBlocks.length;i++)
+        SizedBox(width:(constraints.maxWidth>=620&&(financeConfig[i==0&&showBalance?'balance':'accruals']?['span'] as num?)?.toInt()==1)?(constraints.maxWidth-gap)/2:constraints.maxWidth,child:financeBlocks[i]),
+      ]);
+     }),
     ]));
    }else if(key=='receivables'){
     tabs.add(Tab(text:workspaceTitle('finance','receivables','Долги')));
