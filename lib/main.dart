@@ -440,22 +440,32 @@ class _MZHomeState extends State<MZHome>{
     ]));
    }else if(key=='receivables'){
     tabs.add(Tab(text:workspaceTitle('finance','receivables','Долги')));
-    pages.add(ListView(padding:const EdgeInsets.all(12),children:debtors.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет')))]:debtors.map((r)=>Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r)))).toList()));
+    pages.add(debtors.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Задолженностей нет'))):LayoutBuilder(builder:(context,constraints){
+     const gap=12.0;final span=(financeConfig['receivables']?['span'] as num?)?.toInt()??2;
+     final width=span==1&&constraints.maxWidth>=620?(constraints.maxWidth-gap)/2:constraints.maxWidth;
+     return SingleChildScrollView(padding:const EdgeInsets.all(12),child:Wrap(spacing:gap,runSpacing:gap,children:debtors.map((r)=>SizedBox(width:width,child:Card(child:ListTile(title:Text('${r['customer']} · №${r['number']}',maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text('Долг: ${money(debt(r))}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>editOrder(r))))).toList()));
+    }));
+   
    }else if(key=='transactions'){
     tabs.add(Tab(text:workspaceTitle('finance','transactions','История')));
-    pages.add(ListView(padding:const EdgeInsets.all(12),children:transactions.isEmpty?[const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет')))]:transactions.map((r){
-     final inc=r['type']=='payment';
-     final related=orders.where((o)=>o['id']==r['order_id']).toList();
-     return Card(child:ListTile(
-      leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),
-      title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),
-      subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),
-      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-       ConstrainedBox(constraints:const BoxConstraints(maxWidth:90),child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12))),
-       PopupMenuButton<String>(tooltip:'Действия',onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))]),
-      ]),
-     ));
-    }).toList()));
+    pages.add(transactions.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('Операций пока нет'))):LayoutBuilder(builder:(context,constraints){
+     const gap=12.0;final span=(financeConfig['transactions']?['span'] as num?)?.toInt()??2;
+     final width=span==1&&constraints.maxWidth>=620?(constraints.maxWidth-gap)/2:constraints.maxWidth;
+     return SingleChildScrollView(padding:const EdgeInsets.all(12),child:Wrap(spacing:gap,runSpacing:gap,children:transactions.map((r){
+      final inc=r['type']=='payment';
+      final related=orders.where((o)=>o['id']==r['order_id']).toList();
+      return SizedBox(width:width,child:Card(child:ListTile(
+       leading:Icon(inc?Icons.add_circle:Icons.remove_circle,color:inc?Colors.green:Colors.orange),
+       title:Text('${inc?'Оплата':'Выплата'}${related.isEmpty?'':' · №${related.first['number']}'}',maxLines:2,overflow:TextOverflow.ellipsis),
+       subtitle:Text('${r['date']} · ${r['note']??''}',maxLines:2,overflow:TextOverflow.ellipsis),
+       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+        ConstrainedBox(constraints:const BoxConstraints(maxWidth:90),child:Text('${inc?'+':'−'}${money(val(r['amount']))}',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.end,style:TextStyle(color:inc?Colors.green:Colors.orange,fontSize:12))),
+        PopupMenuButton<String>(tooltip:'Действия',onSelected:(v){if(v=='edit')editOperation(r);if(v=='delete')deleteOperation(r);},itemBuilder:(c)=>const[PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))]),
+       ]),
+      )));
+     }).toList()));
+    }));
+   }
    }
   }
   final empty=pages.isEmpty;
