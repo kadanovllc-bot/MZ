@@ -374,15 +374,14 @@ class _MZHomeState extends State<MZHome>{
   return ListView(padding:const EdgeInsets.all(14),children:[
    mascotHeader('Аналитика'),
    const SizedBox(height:8),
-   Text(workspaceTitle('reports','kpi_orders','Общая сводка'),style:Theme.of(context).textTheme.titleLarge),
-   if(reportWidgets['kpi_orders']??true)LayoutBuilder(builder:(context,constraints){
+   if(reportWidgets['kpi_orders']??true)...[Text(workspaceTitle('reports','kpi_orders','Общая сводка'),style:Theme.of(context).textTheme.titleLarge),LayoutBuilder(builder:(context,constraints){
     final columns=constraints.maxWidth>=520?2:1;
     final itemWidth=(constraints.maxWidth-(columns-1)*8)/columns;
     return Wrap(spacing:8,runSpacing:8,children:[
      SizedBox(width:itemWidth,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Всего заказов'),Text('${orders.length}',style:Theme.of(context).textTheme.headlineMedium)])))),
      SizedBox(width:itemWidth,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('За текущий месяц'),Text('${monthOrders.length}',style:Theme.of(context).textTheme.headlineMedium)])))),
     ]);
-   }),
+   })],
    if(reportWidgets['money']??true)...[Text(workspaceTitle('reports','money','Финансовые показатели'),style:Theme.of(context).textTheme.titleLarge),metric('Начислено по заказам',accruedTotal,Icons.calculate_outlined,Colors.blue),metric('Получено от заказчиков',paidTotal,Icons.south_west,Colors.green),metric('Остаток задолженности',debtTotal,Icons.hourglass_bottom,Colors.orange),metric('Фактические поступления',incoming,Icons.account_balance,Colors.teal),metric('Выплачено',outgoing,Icons.north_east,Colors.deepOrange),metric('Чистый денежный поток',incoming-outgoing,Icons.swap_vert,Colors.cyan)],
    if(reportWidgets['funnel']??true)...[const SizedBox(height:12),Text(workspaceTitle('reports','funnel','Воронка заказов'),style:Theme.of(context).textTheme.titleLarge),_funnelStage('Создано',orders.where((r)=>r['status']=='created').length,orders.length,Colors.blueGrey),_funnelStage('Не обработано',orders.where((r)=>r['status']=='unprocessed').length,orders.length,Colors.orange),_funnelStage('В работе',orders.where((r)=>r['status']=='work').length,orders.length,Colors.blue),_funnelStage('Выполнено',orders.where((r)=>r['status']=='done').length,orders.length,Colors.green),_funnelStage('Отменено',orders.where((r)=>r['status']=='cancelled').length,orders.length,Colors.red),Card(child:ListTile(title:const Text('Конверсия в выполнение'),trailing:Text(orders.isEmpty?'—':'${(orders.where((r)=>r['status']=='done').length/orders.length*100).toStringAsFixed(1)}%',style:const TextStyle(fontWeight:FontWeight.bold)))),],if(reportWidgets['monthly']??true)...[const SizedBox(height:12),Text(workspaceTitle('reports','monthly','По месяцам'),style:Theme.of(context).textTheme.titleLarge),
    if(monthly.isEmpty)const ListTile(title:Text('Нет данных по месяцам')),
