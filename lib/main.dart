@@ -647,7 +647,7 @@ class _MZWorkspaceBuilderState extends State<MZWorkspaceBuilder> {
  Future<void> load()async{
   final defaults=(catalogs[widget.kind]??catalogs['reports']!).map((e)=>Map<String,Object?>.from(e)).toList();
   final prefs=await SharedPreferences.getInstance();final raw=prefs.getString(storageKey);
-  if(raw!=null){try{final saved=(jsonDecode(raw) as List).cast<Map>();final byId={for(final e in defaults)e['id']:e};final restored=<Map<String,Object?>>[];for(final entry in saved){final id=entry['id'];if(byId.containsKey(id)){final merged=Map<String,Object?>.from(byId[id as String]!);merged.addAll(Map<String,Object?>.from(entry));restored.add(merged);byId.remove(id);}}restored.addAll(byId.values);if(mounted)setState((){items=restored;selected=restored.isEmpty?null:0;loading=false;});return;}catch(_){}}
+  if(raw!=null){try{final saved=(jsonDecode(raw) as List).cast<Map>();final byId={for(final e in defaults)e['id']:e};final restored=<Map<String,Object?>>[];for(final entry in saved){final id=entry['id'];if(byId.containsKey(id)){final merged=Map<String,Object?>.from(byId[id as String]!);merged.addAll(Map<String,Object?>.from(entry));restored.add(merged);byId.remove(id);}}if(mounted)setState((){items=restored;selected=restored.isEmpty?null:0;loading=false;});return;}catch(_){}}
   if(mounted)setState((){items=defaults;selected=defaults.isEmpty?null:0;loading=false;});
  }
  Future<void> save()async{final prefs=await SharedPreferences.getInstance();await prefs.setString(storageKey,jsonEncode(items));if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Конфигурация сохранена')));Navigator.pop(context,true);}}
